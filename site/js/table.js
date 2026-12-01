@@ -95,7 +95,8 @@ export function openRules(game = 'freecell') {
  *   rulesId, deal, title, dealLabel, storageKey, resume,
  *   onStart(), onWin(result), onLeave(), menu(ctl) → [{label,onClick}], onNewGame()
  *   daily: Daily number, written into the replay code (null for numbered deals)
- *   restartInMenu: show "Restart deal" (undoable, clock keeps running) first in the menu
+ *   restartInMenu: "Restart" in the game bar and "Restart deal" first in the menu (one tap,
+ *                  undoable from the toast, clock keeps running)
  *   startLog: an action log to play out on load (Play from here in a replay)
  *
  * Besides moves[] (what's on the board, auto-moves included), the table keeps an
@@ -223,6 +224,8 @@ export function mountGame(host, o) {
     if (s.play.showMoves) stats.push({ label: t('common.moves'), value: moves.length });
     const actions = [
       { label: t('common.undo'), onClick: undo, disabled: (!moves.length && !restarts.length) || won },
+      // One tap, no dialog: Undo in the toast brings the game back.
+      o.restartInMenu ? { label: t('table.restartShort'), onClick: restartDeal, disabled: !moves.length || won } : null,
       s.play.hints ? { label: t('common.hint'), onClick: showHint, disabled: won } : null,
       { label: t('common.menu'), onClick: openMenu },
     ].filter(Boolean);

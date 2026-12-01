@@ -205,6 +205,11 @@ async def replays():
                 await pg.screenshot(path=out + '/shot-restart-toast.png')
                 await pg.locator('.pa-toast-action').click(); await pg.wait_for_timeout(300)
                 print('after toast undo moves', await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.game')).moves.length"))
+                await pg.locator('.pl-bar-actions').get_by_role('button', name='Restart', exact=True).click(); await pg.wait_for_timeout(300)
+                print('bar restart moves', await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.game')).moves.length"), 'sheet open', await pg.locator('.pl-scrim').count())
+                await pg.screenshot(path=out + '/shot-bar-restart.png')
+                await pg.locator('.pa-toast-action').click(); await pg.wait_for_timeout(300)
+                print('bar restart undone moves', await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.game')).moves.length"))
             if i == 9:
                 await tap_move(pg, sol[i]); await pg.wait_for_timeout(200)
                 await pg.get_by_role('button', name='Undo').click(); await pg.wait_for_timeout(200)
