@@ -200,6 +200,7 @@ async def replays():
             if i == 6:
                 await pg.get_by_role('button', name='Menu').click(); await pg.wait_for_timeout(200)
                 await pg.screenshot(path=out + '/shot-menu-restart.png')
+                print('menu has all games', await pg.get_by_role('button', name='All games').count())
                 await pg.get_by_role('button', name='Restart deal').click(); await pg.wait_for_timeout(300)
                 print('after restart moves', await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.game')).moves.length"), 'toast', await pg.locator('.pa-toast.is-on').text_content())
                 await pg.screenshot(path=out + '/shot-restart-toast.png')
