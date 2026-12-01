@@ -201,6 +201,11 @@
     "qrLabel": "QR code for the replay link"
   },
 
+  "settingsRows": {
+    "nextCards": "Highlight next cards",
+    "nextCardsHelp": "The lowest card of each suit that isn’t home yet."
+  },
+
   "statsFile": {
     "title": "Stats file",
     "shareTitle": "Parlor stats",

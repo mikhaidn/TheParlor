@@ -263,6 +263,7 @@ async def replays():
             if i == 6:
                 await pg.get_by_role('button', name='Menu').click(); await pg.wait_for_timeout(200)
                 await pg.screenshot(path=out + '/shot-menu-restart.png')
+                n_all = await pg.get_by_role('button', name='All games').count(); print('menu has all games', n_all); assert n_all == 1
                 await pg.get_by_role('button', name='Restart deal').click(); await pg.wait_for_timeout(300)
                 print('after restart moves', await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.game')).moves.length"), 'toast', await pg.locator('.pa-toast.is-on').text_content())
                 await pg.screenshot(path=out + '/shot-restart-toast.png')
@@ -336,7 +337,25 @@ async def replays():
         assert bad == COPY['replay']['broken'] and not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays}
+async def nextcards():
+    # Settings → Highlight next cards marks the lowest card of each suit not yet home.
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'freecell/?deal=617'); await board(pg)
+        before = await pg.locator('.pl-card.is-next').count()
+        await pg.get_by_role('button', name='Menu').click()
+        await pg.get_by_role('button', name='Settings').click()
+        await pg.get_by_role('switch', name='Highlight next cards').click()
+        await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
+        labels = await pg.locator('.pl-card.is-next').evaluate_all("e => e.map(x => x.getAttribute('aria-label'))")
+        print('next cards: before', before, 'after', sorted(labels))
+        assert before == 0 and sorted(labels) == ['Ace of clubs', 'Ace of diamonds', 'Ace of hearts', 'Ace of spades']
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

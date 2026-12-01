@@ -27,7 +27,7 @@ const NODE = {
   fixtures: 'tests/fixtures.test.mjs',
   'replay-code': 'tests/replay-code.test.mjs',
 };
-const E2E = ['play', 'pwa', 'calendar', 'replays']; // functions in tests/e2e.py, run in this order
+const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards']; // functions in tests/e2e.py, run in this order
 const e2e = (...names) => names.map((n) => 'e2e:' + n);
 const ALL_E2E = e2e(...E2E);
 const ALL = [...Object.keys(NODE), ...ALL_E2E];

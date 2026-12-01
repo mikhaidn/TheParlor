@@ -287,3 +287,9 @@ a { color: inherit; }
 .pr-takeover { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--hairline); padding-top: 10px; }
 .pr-takeover p { margin: 0; font: 400 13px/18px var(--font-ui); color: var(--ink-muted); }
 .pr-takeover .pa-btn { flex: none; color: var(--ink); }
+
+/* ---------- Highlight next cards (design/daily: NextCards, Tint) ---------- */
+/* A warm face, never a ring, so it can't be mistaken for selected (brass ring) or a hint (blue glow). */
+.pl-card.is-next { background: #f7e3a1; }
+[data-theme="dark"] .pl-card.is-next { background: #e6cf86; }
+.pl-card.is-next:not(.is-selected):not(.is-run):not(.is-hint) { box-shadow: 0 0 0 1px #c99a2e inset, var(--shadow-card); }
