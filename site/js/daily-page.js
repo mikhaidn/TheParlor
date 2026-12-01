@@ -169,10 +169,17 @@ function play(n, mode) {
     },
     newGameLabel: backLabel,
     onNewGame: () => { location.hash = back; },
-    menu: () => [{ label: backLabel, primary: true, onClick: () => {
-      if (mode !== 'practice' && game?.inProgress) track('deal_quit', { daily_no: n, moves: game.moves, reason: 'left' });
-      location.hash = back;
-    } }],
+    menu: () => [
+      { label: backLabel, primary: true, onClick: () => {
+        if (mode !== 'practice' && game?.inProgress) track('deal_quit', { daily_no: n, moves: game.moves, reason: 'left' });
+        location.hash = back;
+      } },
+      // Back to the Parlor games screen. The game is saved, so nothing is lost.
+      { label: t('common.allGames'), onClick: () => {
+        if (mode !== 'practice' && game?.inProgress) track('deal_quit', { daily_no: n, moves: game.moves, reason: 'left' });
+        location.href = '../';
+      } },
+    ],
   });
 }
 
