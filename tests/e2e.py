@@ -355,7 +355,44 @@ async def nextcards():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards}
+async def lab():
+    # Parlor Lab: knobs take effect and export; Apply carries them into games with a LAB marker.
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':1280,'height':900})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'lab/'); await board(pg)
+        tabs = await pg.locator('.lab-tab').all_text_contents()
+        await pg.locator('#knob-drop_overshoot').fill('8')
+        await pg.get_by_role('radio', name='Under finger').click()
+        motion = await pg.evaluate("import('../js/motion.js').then(x => x.MOTION.dropOvershoot)")
+        exp = json.loads(await pg.locator('#lab-export').input_value())
+        print('lab tabs', tabs, '| overshoot', motion, '| export', exp)
+        assert tabs == ['Drag & motion', 'Theme & type', 'Flags'] and motion == 8
+        assert exp == {'app': 'parlor', 'lab': 1, 'overrides': {'drop.overshoot': 8, 'drop.rule': 'pointer'}}
+        await pg.get_by_role('tab', name='Theme & type').click()
+        await pg.get_by_label('felt colour', exact=True).fill('#2d6e8a')
+        felt = await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--felt').trim()")
+        print('lab felt', felt); assert felt == '#2d6e8a'
+        await pg.get_by_role('switch', name='Apply to my games').click()
+        await pg.goto(BASE+'daily/#play'); await board(pg)
+        bar = await pg.locator('.pl-bar-deal').text_content()
+        dfelt = await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--felt').trim()")
+        await pg.get_by_role('button', name='Menu').click()
+        lab_item = await pg.get_by_role('button', name='Lab', exact=True).count()
+        print('daily with Lab applied:', bar, dfelt, 'menu Lab', lab_item)
+        assert bar.endswith('· LAB') and dfelt == '#2d6e8a' and lab_item == 1
+        await pg.goto(BASE+'lab/'); await board(pg)
+        await pg.get_by_role('button', name='Reset all').click()
+        count = await pg.locator('.lab-count').text_content()
+        await pg.get_by_role('switch', name='Apply to my games').click()
+        await pg.goto(BASE+'daily/#play'); await board(pg)
+        bar2 = await pg.locator('.pl-bar-deal').text_content()
+        print('after reset:', count, '| daily bar', bar2); assert count == 'No changes' and 'LAB' not in bar2
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

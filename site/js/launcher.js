@@ -4,8 +4,25 @@ import { openSettings } from './table.js';
 import { read, write, formatTime } from './store.js';
 import { dailyNumber, summary } from './daily.js';
 import { t } from './strings.js';
+import { labState, setLab } from './lab.js';
 
 await boot('./');
+
+// Parlor Lab (site/js/lab.js): tap the wordmark 7 times to turn it on. The wordmark links to this
+// page anyway, so taps here only count. While Lab is on, a LAB link sits next to Settings.
+{
+  let taps = 0, timer;
+  document.querySelector('.pa-brand')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    taps++; clearTimeout(timer); timer = setTimeout(() => { taps = 0; }, 2500);
+    if (taps >= 7) { setLab({ on: true }); location.href = 'lab/'; }
+  });
+  if (labState().on) {
+    const a = Object.assign(document.createElement('a'), { className: 'pa-icon-link pa-lab-link', href: 'lab/', textContent: t('lab.chip') });
+    a.setAttribute('aria-label', t('lab.open'));
+    document.querySelector('.pa-head-actions')?.prepend(a);
+  }
+}
 
 const go = (href) => () => { location.href = href; };
 

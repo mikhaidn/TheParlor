@@ -14,9 +14,10 @@ import { mountGame, toast } from './table.js';
 import { read, formatTime, persist } from './store.js';
 import { track } from './analytics.js';
 import { t, tp, dsText } from './strings.js';
-import { dailyNumber, dateOf, dealFor, formatDate, msUntilNextDaily, records, markStarted, saveResult, summary, dayStatus, shareText, shareLink, shareCaption, SHARE_FORMAT } from './daily.js';
+import { dailyNumber, dateOf, dealFor, formatDate, msUntilNextDaily, records, markStarted, saveResult, summary, dayStatus, shareText, shareLink, shareCaption } from './daily.js';
 import { copyText, canShareNatively, shareTextNatively, saveImage, qrSvg } from './share.js';
 import { mountReplay, takeStartLog } from './replay-view.js';
+import { labActive, tune } from './lab.js';
 import { read as readStore, write as writeStore } from './store.js';
 
 /** Set to a Stripe Payment Link (or similar) to show "Tip the table". */
@@ -162,6 +163,8 @@ function play(n, mode) {
     },
     onWin: (res) => {
       if (mode === 'practice') { toast(t('daily.practiceSolved', { time: formatTime(res.time), moves: res.moves })); return; }
+      // Games played with Lab values applied never count toward stats or the streak.
+      if (labActive()) { toast(t('lab.notCounted', { time: formatTime(res.time), moves: res.moves })); location.hash = back; return; }
       saveResult(n, res, { late: mode === 'late' });
       persist();
       track('deal_solve', { daily_no: n, time_s: Math.round(res.time / 1000), moves: res.moves, undos: res.undos, late: mode === 'late' });
@@ -315,7 +318,7 @@ const REPLAY_PREF = 'parlor.share.replay';
 
 function openShare(n, rec, streak) {
   const link = shareLink(new URL('./?ref=share', location.href).href);
-  const baseText = shareText(n, rec, link, SHARE_FORMAT);
+  const baseText = shareText(n, rec, link, tune('share.format'));
   // The replay link is opt-in and remembered. It shows the solve, so it's locked for anyone
   // who hasn't solved that Daily (site/js/replay-view.js).
   const replayUrl = rec.code ? new URL(`./?ref=replay#r=${rec.code}`, location.href).href : null;
@@ -368,7 +371,7 @@ function openShare(n, rec, streak) {
   }
   setText();
 
-  const caption = shareCaption();
+  const caption = shareCaption(tune('share.format'));
   close = P.openSheet(P.Sheet({
     title: t('share.title'),
     className: 'pd-share',

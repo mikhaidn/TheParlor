@@ -2,6 +2,7 @@
 import { initPWA } from './pwa.js';
 import { track } from './analytics.js';
 import { loadCopy, localizeDesignSystem, t } from './strings.js';
+import { applyLab } from './lab.js';
 
 export const P = window.Parlor;
 
@@ -19,6 +20,9 @@ const NEXT_CARDS = { key: 'nextCards', label: 'nextCards', type: 'toggle', def: 
 // Packs anyone can use. Paid and earned packs need an ownership check (store or
 // achievements) before they're registered — see design/system/content-model.md.
 const FREE_PACKS = ['parchment.pack.json', 'bakers-game.pack.json'];
+
+// Parlor Lab values (site/js/lab.js): ?lab=1 / ?lab=0, motion numbers, CSS overrides.
+applyLab();
 
 let settings = P.settings.load();
 

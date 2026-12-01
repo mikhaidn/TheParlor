@@ -27,7 +27,7 @@ const NODE = {
   fixtures: 'tests/fixtures.test.mjs',
   'replay-code': 'tests/replay-code.test.mjs',
 };
-const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards']; // functions in tests/e2e.py, run in this order
+const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab']; // functions in tests/e2e.py, run in this order
 const e2e = (...names) => names.map((n) => 'e2e:' + n);
 const ALL_E2E = e2e(...E2E);
 const ALL = [...Object.keys(NODE), ...ALL_E2E];
@@ -42,12 +42,13 @@ const ALL = [...Object.keys(NODE), ...ALL_E2E];
 const MAP = [
   // The runner itself, and the core everything sits on: all of it.
   [['tools/test.mjs', 'site/js/engine.js', 'site/js/table.js', 'site/js/strings.js', 'site/js/store.js', 'site/js/boot.js',
-    'site/js/daily.js', 'site/content/**', 'site/parlor/**', 'design/tokens.json'], ALL],
+    'site/js/daily.js', 'site/js/lab.js', 'site/content/**', 'site/parlor/**', 'design/tokens.json'], ALL],
   // All visible text: the copy scan, and e2e finds buttons by name and checks some lines word for word.
   [['site/copy/**'], ['copy', ...ALL_E2E]],
   // Replay codes: the format test and the e2e that wins games (the table writes a code on every win).
   [['site/js/replay-code.js'], ['copy', 'replay-code', 'e2e:play', 'e2e:calendar', 'e2e:replays']],
   [['site/js/replay-view.js'], ['copy', 'e2e:replays']],
+  [['site/js/lab-page.js', 'site/lab/**'], ['copy', 'e2e:lab']],
   [['site/js/share.js'], ['copy', 'e2e:pwa', 'e2e:replays']],
   [['site/vendor/**'], ['e2e:replays']], // the QR code library
   [['site/js/motion.js'], ['copy', 'e2e:play', 'e2e:calendar', 'e2e:replays']],

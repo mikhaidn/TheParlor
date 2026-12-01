@@ -15,9 +15,9 @@ import { statsGroup } from './stats-file.js';
 import { t, dsText, localize } from './strings.js';
 import { encode as encodeReplay } from './replay-code.js';
 import { MOTION, springEase, reduceMotion } from './motion.js';
+import { tune, labActive, labState, isLabPage } from './lab.js';
 
-const DRAG_THRESHOLD = 6;
-const DOUBLE_TAP_MS = 400;
+// Drag threshold, double-tap window and drop rule are Parlor Lab tunables (site/js/lab.js).
 
 let toastEl, toastTimer;
 /** A short message at the bottom of the screen. action: { label, onClick } adds a button (e.g. Undo). */
@@ -237,7 +237,7 @@ export function mountGame(host, o) {
       hint: hint ? hint.to : null,
       leftHanded: s.play.leftHanded,
       cardSize: s.appearance.cardSize,
-      bar: { game: o.title || engine.name, deal: o.dealLabel || t('table.dealLabel', { deal }), stats, actions },
+      bar: { game: o.title || engine.name, deal: (o.dealLabel || t('table.dealLabel', { deal })) + (labActive() && !isLabPage() ? ' · ' + t('lab.chip') : ''), stats, actions },
     });
     host.replaceChildren(table);
     localize(table);
@@ -425,7 +425,8 @@ export function mountGame(host, o) {
   function openMenu() {
     const items = o.menu ? o.menu(ctl) : [];
     const restart = o.restartInMenu && moves.length && !won ? [{ label: t('table.restartDeal'), help: t('table.restartHelp'), onClick: restartDeal }] : [];
-    menuSheet(t('table.menuTitle'), restart.concat(items, [
+    const lab = labState().on && !isLabPage() ? [{ label: t('lab.open'), onClick: () => { location.href = new URL('../lab/', location.href).href; } }] : [];
+    menuSheet(t('table.menuTitle'), restart.concat(items, lab, [
       { label: t('common.howToPlay'), onClick: () => openRules('freecell') },
       { label: t('common.settings'), onClick: () => openSettings(() => render()) },
     ]));
@@ -447,7 +448,7 @@ export function mountGame(host, o) {
 
   function tap(loc) {
     const t = performance.now();
-    const dbl = t - lastTap.t < DOUBLE_TAP_MS && lastTap.pid === loc.pid;
+    const dbl = t - lastTap.t < tune('tap.doubleMs') && lastTap.pid === loc.pid;
     lastTap = { t, pid: loc.pid };
     clearHint();
     if (dbl && loc.index >= 0) {
@@ -510,6 +511,16 @@ export function mountGame(host, o) {
   }
 
   function dropTarget() {
+    if (tune('drop.rule') === 'pointer') {
+      // The pile under the finger (Lab option), measured from where the card was grabbed.
+      const x = press.x + press.drag.dx, y = press.y + press.drag.dy;
+      for (const el of host.querySelectorAll('.pl-board > [data-pile]')) {
+        if (el.dataset.pile === press.loc.pid) continue;
+        const r = el.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return el.dataset.pile;
+      }
+      return null;
+    }
     const g = press.drag.ghost.firstElementChild.getBoundingClientRect();
     let best = null, bestArea = 0;
     host.querySelectorAll('.pl-board > [data-pile]').forEach((el) => {
@@ -561,7 +572,7 @@ export function mountGame(host, o) {
   function onMove(e) {
     if (!press || e.pointerId !== press.id) return;
     if (!press.drag) {
-      if (!press.canDrag || Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_THRESHOLD) return;
+      if (!press.canDrag || Math.hypot(e.clientX - press.x, e.clientY - press.y) < tune('drag.threshold')) return;
       if (!startDrag(e)) { press.canDrag = false; return; }
     }
     e.preventDefault();
@@ -573,7 +584,7 @@ export function mountGame(host, o) {
     try {
       if (p.drag) endDrag();
       else if (getSettings().play.input !== 'drag' || p.loc.index < 0 || selection) tap(p.loc);
-      else if (performance.now() - lastTap.t < DOUBLE_TAP_MS && lastTap.pid === p.loc.pid) { sendHome(p.loc.pid); lastTap = { t: 0, pid: null }; }
+      else if (performance.now() - lastTap.t < tune('tap.doubleMs') && lastTap.pid === p.loc.pid) { sendHome(p.loc.pid); lastTap = { t: 0, pid: null }; }
       else lastTap = { t: performance.now(), pid: p.loc.pid };
     } finally { press = null; }
   }
