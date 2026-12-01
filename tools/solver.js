@@ -24,21 +24,28 @@ export function solve(P, deal, { rulesId = 'parlor.rules.freecell', limit = 2000
   const settle = (s, moves) => { for (let a = E.nextAuto(s, 'safe'); a; a = E.nextAuto(s, 'safe')) { s = E.apply(s, a); moves.push(a); } return s; };
 
   const start = settle(E.initial(deal), []);
-  const open = [{ s: start, moves: [], f: score(start) }];
+  // Binary min-heap on f; ties go to the earlier push (seq), as the old linear scan did.
+  const open = [], less = (x, y) => x.f < y.f || (x.f === y.f && x.q < y.q);
+  let seq = 0;
+  const push = (it) => { it.q = seq++; let i = open.push(it) - 1; while (i) { const p = (i - 1) >> 1; if (!less(open[i], open[p])) break; [open[i], open[p]] = [open[p], open[i]]; i = p; } };
+  const pop = () => { const top = open[0], last = open.pop(); if (open.length) { open[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < open.length && less(open[l], open[m])) m = l; if (r < open.length && less(open[r], open[m])) m = r; if (m === i) break; [open[i], open[m]] = [open[m], open[i]]; i = m; } } return top; };
+  // Each node keeps only its own step (the move plus the autos it set off) and a parent link;
+  // full move lists are rebuilt on a win. Copying them per node ran out of memory on hard deals.
+  const path = (nd) => { const out = []; for (; nd; nd = nd.par) out.unshift(...nd.step); return out; };
+  push({ s: start, step: [], par: null, d: 0, f: score(start) });
   const seen = new Set([key(start)]);
   let n = 0;
   while (open.length && n++ < limit) {
-    // pop lowest f (small open lists; linear scan is fine for tests)
-    let bi = 0; for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
-    const cur = open.splice(bi, 1)[0];
-    if (E.isWon(cur.s)) return { moves: cur.moves, nodes: n };
+    const cur = pop();
+    if (E.isWon(cur.s)) return { moves: path(cur), nodes: n };
     for (const m of E.legalMoves(cur.s)) {
-      const mv = [...cur.moves, { from: m.from, index: m.index, to: m.to }];
+      const mv = [{ from: m.from, index: m.index, to: m.to }];
       const s = settle(E.apply(cur.s, m), mv);
       const k = key(s);
       if (seen.has(k)) continue;
       seen.add(k);
-      open.push({ s, moves: mv, f: score(s) + mv.length * 0.05 });
+      const d = cur.d + mv.length;
+      push({ s, step: mv, par: cur, d, f: score(s) + d * 0.05 });
     }
   }
   return null;
