@@ -23,6 +23,7 @@ Copy in the designs is a starting point; the app's live text is in `site/copy/en
 | Daily — Share sheet (text first) | `openShare()` in `site/js/daily-page.js`; formats in `shareText()` / `SHARE_FORMAT` in `site/js/daily.js` |
 | Daily — Share card | `drawShareCard()` in `site/js/share.js` (the sheet's Save image) |
 | Daily — Stats & calendar | `calendar()` / `dayDetail()` in `site/js/daily-page.js`; day states from `dayStatus()` in `site/js/daily.js` |
+| Lab · Drag & motion (motion part) | `site/js/motion.js` numbers; tilt, drop spring and auto-play stagger in `site/js/table.js` |
 | Daily — Launch metrics | Event names/fields in `site/js/analytics.js` (queued on-device only; no backend yet) |
 | Replay code v1 | `site/js/replay-code.js`; the table's action log in `site/js/table.js` |
 | Share the how | `openShare()` in `site/js/daily-page.js`, `qrSvg()` in `site/js/share.js` |

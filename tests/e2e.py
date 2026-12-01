@@ -27,12 +27,18 @@ async def card_el(pg, pid, index):
     if 'pl-card' in cls: return pile
     return pile.locator(':scope > .pl-card').nth(index)
 
+async def settled(pg):
+    # Cards glide (and auto-moves are staggered): wait until nothing is moving before aiming.
+    await pg.wait_for_function("document.getAnimations().filter(a => a.playState === 'running').length === 0", timeout=5000)
+
 async def tap_move(pg, m):
+    await settled(pg)
     src = await card_el(pg, m['from'], m['index'])
     await src.click(position={'x': 10, 'y': 8})
     await pg.locator(f'[data-pile="{m["to"]}"]').click(position={'x': 10, 'y': 8})
 
 async def drag_move(pg, m):
+    await settled(pg)
     src = await card_el(pg, m['from'], m['index'])
     sb = await src.bounding_box()
     db = await pg.locator(f'[data-pile="{m["to"]}"]').bounding_box()

@@ -14,6 +14,7 @@ import { P, getSettings, setSettings } from './boot.js';
 import { statsGroup } from './stats-file.js';
 import { t, dsText, localize } from './strings.js';
 import { encode as encodeReplay } from './replay-code.js';
+import { MOTION, springEase, reduceMotion } from './motion.js';
 
 const DRAG_THRESHOLD = 6;
 const DOUBLE_TAP_MS = 400;
@@ -177,20 +178,46 @@ export function mountGame(host, o) {
     return rects;
   }
 
-  function animateFrom(rects) {
-    if (!rects || document.documentElement.classList.contains('pl-reduce-motion')) return;
+  /**
+   * Glide cards from where they were (rects) to where they are now.
+   * anim: { dragged: Set of card labels that were in the drag ghost, tilt (deg) at release,
+   *         autos: auto-moves made after this move, in order, kind: 'undo' }
+   */
+  function animateFrom(rects, anim = {}) {
+    if (!rects || reduceMotion()) return;
+    const fz = engine.zones.foundation;
+    // Cards going home by themselves: the last arrival on each foundation is the one you see.
+    // Only a foundation's top card is drawn, so stagger by those, in the order they arrived.
+    const last = new Map();
+    (anim.autos || []).forEach((a, i) => last.set(a.to, i));
+    const homeOrder = new Map([...last.entries()].sort((x, y) => x[1] - y[1]).map(([pile], rank) => [pile, rank]));
+    const autoCount = homeOrder.size;
+    const stagger = autoCount > 1 ? Math.min(MOTION.autoStagger, MOTION.autoCascadeMax / (autoCount - 1)) : 0;
+    const lead = anim.dragged ? MOTION.dropMs * 0.5 : MOTION.tapMs * 0.5;
     host.querySelectorAll('.pl-board .pl-card[aria-label]').forEach((el) => {
-      const before = rects.get(el.getAttribute('aria-label'));
+      const label = el.getAttribute('aria-label');
+      const before = rects.get(label);
       if (!before) return;
       const after = el.getBoundingClientRect();
       const dx = before.left - after.left, dy = before.top - after.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      el.animate([{ transform: `translate(${dx}px, ${dy}px)`, zIndex: 5 }, { transform: 'none', zIndex: 5 }],
-        { duration: 180, easing: 'ease-out' });
+      const pile = el.closest('[data-pile]')?.dataset.pile || '';
+      let from = `translate(${dx}px, ${dy}px)`, timing;
+      if (anim.dragged && anim.dragged.has(label)) {
+        from += ` rotate(${(MOTION.restTilt + (anim.tilt || 0)).toFixed(2)}deg)`;
+        timing = { duration: MOTION.dropMs, easing: springEase(MOTION.dropOvershoot) };
+      } else if (pile.startsWith(fz) && homeOrder.has(pile)) {
+        timing = { duration: MOTION.autoMs, easing: MOTION.autoEase, delay: lead + homeOrder.get(pile) * stagger, fill: 'backwards' };
+      } else if (anim.kind === 'undo') {
+        timing = { duration: MOTION.undoMs, easing: MOTION.autoEase };
+      } else {
+        timing = { duration: MOTION.tapMs, easing: 'ease-out' };
+      }
+      el.animate([{ transform: from, zIndex: 5 }, { transform: 'none', zIndex: 5 }], timing);
     });
   }
 
-  function render(rects) {
+  function render(rects, anim) {
     const s = getSettings();
     const stats = [];
     if (s.play.showTimer) stats.push({ label: t('common.time'), value: formatTime(now()) });
@@ -223,12 +250,13 @@ export function mountGame(host, o) {
       if (!el.getAttribute('aria-label')) { const [z, i] = el.dataset.pile.split('.'); el.setAttribute('aria-label', t('table.pile.' + z, { n: +i + 1 })); }
     });
     if (focusPid) host.querySelector(`[data-pile="${focusPid}"]`)?.focus({ preventScroll: true });
-    animateFrom(rects);
+    animateFrom(rects, anim);
   }
 
   // ---------- moves ----------
-  function commit(m, preRects) {
+  function commit(m, preRects, anim = {}) {
     const rects = preRects || snapshotRects();
+    const autos = [];
     if (!moves.length && !log.length) { startClock(); o.onStart && o.onStart(); }
     const current = getSettings().play.autoMove;
     if (mode0 == null) mode0 = mode = current;
@@ -237,13 +265,14 @@ export function mountGame(host, o) {
     moves.push({ from: m.from, index: m.index, to: m.to });
     state = engine.apply(state, m);
     for (let a = engine.nextAuto(state, mode); a; a = engine.nextAuto(state, mode)) {
-      moves.push(a); state = engine.apply(state, a);
+      moves.push(a); autos.push(a); state = engine.apply(state, a);
     }
+    anim = { ...anim, autos };
     selection = null; clearHint();
     if (navigator.vibrate && !document.documentElement.classList.contains('pl-reduce-motion')) try { navigator.vibrate(8); } catch { /* ignore */ }
-    if (engine.isWon(state)) return finish(rects);
+    if (engine.isWon(state)) return finish(rects, anim);
     save();
-    render(rects);
+    render(rects, anim);
     if (!engine.legalMoves(state).length) stuck();
   }
 
@@ -283,7 +312,7 @@ export function mountGame(host, o) {
     const rects = snapshotRects();
     state = engine.replay(deal, moves).state;
     selection = null; clearHint();
-    save(); render(rects);
+    save(); render(rects, { kind: 'undo' });
   }
 
   /** Back to the first layout. The clock keeps running and the streak isn't touched; undo brings the game back. */
@@ -295,7 +324,7 @@ export function mountGame(host, o) {
     log.push('r');
     state = engine.initial(deal);
     selection = null; clearHint();
-    save(); render(rects);
+    save(); render(rects, { kind: 'undo' });
     toast(t('table.restarted'), { label: t('table.restartUndo'), onClick: undo });
   }
 
@@ -347,7 +376,7 @@ export function mountGame(host, o) {
     close = P.openSheet(sheet);
   }
 
-  function finish(rects) {
+  function finish(rects, anim = {}) {
     stopClock();
     won = true; selection = null;
     const { arrivals } = engine.replay(deal, moves);
@@ -355,8 +384,11 @@ export function mountGame(host, o) {
     try { code = encodeReplay(engine, { rulesId: engine.rulesId, deal, daily: o.daily ?? null, timeMs: elapsed, mode0: mode0 || 'safe', log }); } catch { /* a replay is a bonus; the win still counts */ }
     const result = { deal, rulesId: engine.rulesId, time: Math.round(elapsed), moves: moves.length, undos, arrivals, code };
     save();
-    render(rects);
-    setTimeout(() => o.onWin && o.onWin(result), rects ? 450 : 0);
+    render(rects, anim);
+    // Let the last cards land before the win screen.
+    const n = new Set((anim.autos || []).map((a) => a.to)).size;
+    const cascade = n > 1 ? Math.min(MOTION.autoCascadeMax, MOTION.autoStagger * (n - 1)) + MOTION.autoMs + MOTION.dropMs * 0.5 : 0;
+    setTimeout(() => o.onWin && o.onWin(result), rects ? Math.max(450, reduceMotion() ? 0 : cascade + 150) : 0);
   }
 
   function newDeal(n, rulesId) {
@@ -423,14 +455,36 @@ export function mountGame(host, o) {
     ghost.style.left = cr.left - br.left + 'px';
     ghost.style.top = cr.top - br.top + 'px';
     cards.forEach((c) => { const k = c.cloneNode(true); k.classList.remove('is-selected', 'is-run', 'is-hint'); k.classList.add('is-lifted'); ghost.appendChild(k); c.style.visibility = 'hidden'; });
+    // Tilt pivots around the finger.
+    ghost.style.transformOrigin = `${press.x - cr.left}px ${press.y - cr.top}px`;
     board.appendChild(ghost);
-    press.drag = { ghost, cards, board };
+    press.drag = { ghost, cards, board, dx: 0, dy: 0, tilt: 0, vx: 0, lastX: e.clientX, lastT: performance.now(), raf: 0 };
     selection = null;
+    if (!reduceMotion()) press.drag.raf = requestAnimationFrame(tiltFrame);
     return true;
   }
 
+  // Momentum tilt: sideways speed (smoothed) × liftMomentum, capped, chased a little each frame.
+  // When the finger rests, the speed decays and the card settles back to its resting tilt.
+  function tiltFrame() {
+    const d = press && press.drag;
+    if (!d) return;
+    if (performance.now() - d.lastT > 40) d.vx *= 0.82;
+    const target = Math.max(-MOTION.maxTilt, Math.min(MOTION.maxTilt, d.vx * MOTION.liftMomentum));
+    d.tilt += (target - d.tilt) * MOTION.tiltFollow;
+    placeGhost(d);
+    d.raf = requestAnimationFrame(tiltFrame);
+  }
+  function placeGhost(d) {
+    d.ghost.style.transform = `translate(${d.dx}px, ${d.dy}px)` + (d.tilt ? ` rotate(${d.tilt.toFixed(2)}deg)` : '');
+  }
+
   function moveDrag(e) {
-    press.drag.ghost.style.transform = `translate(${e.clientX - press.x}px, ${e.clientY - press.y}px)`;
+    const d = press.drag, now = performance.now();
+    d.vx = d.vx * 0.6 + ((e.clientX - d.lastX) / Math.max(1, now - d.lastT)) * 0.4;
+    d.lastX = e.clientX; d.lastT = now;
+    d.dx = e.clientX - press.x; d.dy = e.clientY - press.y;
+    placeGhost(d);
   }
 
   function dropTarget() {
@@ -448,21 +502,28 @@ export function mountGame(host, o) {
   }
 
   function endDrag() {
+    const d = press.drag;
+    cancelAnimationFrame(d.raf);
+    // Measure the ghost upright: the drop target and the glide both use where the card really is
+    // (a tilted card's bounding box is wider and can overlap the next pile). The glide rotates it out.
+    const tilt = d.tilt; d.tilt = 0; placeGhost(d);
     const to = dropTarget();
     const rects = snapshotRects();
-    press.drag.ghost.querySelectorAll('.pl-card[aria-label]').forEach((el) => rects.set(el.getAttribute('aria-label'), el.getBoundingClientRect()));
+    const dragged = new Set();
+    d.ghost.querySelectorAll('.pl-card[aria-label]').forEach((el) => { const l = el.getAttribute('aria-label'); dragged.add(l); rects.set(l, el.getBoundingClientRect()); });
     const from = press.loc.pid, index = press.loc.index;
-    press.drag.ghost.remove();
+    d.ghost.remove();
+    const anim = { dragged, tilt };
     if (to) {
       const r = engine.check(state, from, index, to);
       if (r.ok) {
         // Hand commit() the ghost positions so cards glide from where they were dropped.
-        commit({ from, index, to: r.to }, rects);
+        commit({ from, index, to: r.to }, rects, anim);
         return;
       }
       toast(dsText(r.reason) || t('table.cantMove'));
     }
-    render(rects);
+    render(rects, anim); // springs back to where it came from
   }
 
   function onDown(e) {
@@ -496,7 +557,7 @@ export function mountGame(host, o) {
   }
   function onCancel(e) {
     if (!press || e.pointerId !== press.id) return;
-    if (press.drag) { press.drag.ghost.remove(); render(); }
+    if (press.drag) { cancelAnimationFrame(press.drag.raf); press.drag.ghost.remove(); render(); }
     press = null;
   }
 
