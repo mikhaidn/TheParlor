@@ -1,9 +1,10 @@
 // node tests/replay-code.test.mjs — replay code v1 round trips on real solves.
+// The solves are stored solver output (tests/fixtures/solutions.json, `node tools/make-fixtures.mjs`).
 import assert from 'node:assert/strict';
 import { P } from './node-env.mjs';
 import { createEngine } from '../site/js/engine.js';
 import { dealFor } from '../site/js/daily.js';
-import { tableSolution } from '../tools/solver.js';
+import { solution } from './fixtures.mjs';
 import { encode, decode, readHeader, walk } from '../site/js/replay-code.js';
 
 const E = createEngine(P, 'parlor.rules.freecell');
@@ -29,7 +30,8 @@ function humanLog(deal, moves, seed) {
 let total = 0, bytes = 0, maxChars = 0, n = 0;
 for (let day = 1; day <= 8; day++) {
   const deal = dealFor(day);
-  const moves = tableSolution(P, deal, { limit: 60000 });
+  // A deal the solver couldn't crack within its limit is stored as null and skipped.
+  const moves = solution(deal, 'parlor.rules.freecell', { allowUnsolved: true });
   if (!moves) continue;
   const log = humanLog(deal, moves, day);
   const code = encode(E, { rulesId: 'parlor.rules.freecell', deal, daily: day, timeMs: 198400, mode0: 'safe', log });
@@ -50,7 +52,7 @@ assert.ok(n >= 5, 'enough deals solved to test');
 // A restart that sticks, then a mode change, on a plain deal number.
 {
   const deal = 617;
-  const sol = tableSolution(P, deal, { limit: 60000 });
+  const sol = solution(deal);
   const log = [{ m: [sol[0].from, sol[0].index, sol[0].to] }, 'r', { a: 'always' }, ...sol.map((m) => ({ m: [m.from, m.index, m.to] }))];
   // 'always' may send cards home sooner than the solver did, so stop at the first move that no longer applies.
   const kept = [];
