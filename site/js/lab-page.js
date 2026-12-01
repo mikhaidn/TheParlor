@@ -1,0 +1,220 @@
+// Parlor Lab page (design: Parlor Daily canvas → "Lab · Drag & motion", "Lab · Theme & type").
+// A real sandbox table on the left, tunables on the right. Everything here saves to
+// parlor.lab.v1 (site/js/lab.js) and takes effect immediately; Export copies only what changed.
+
+import { boot, P } from './boot.js';
+import { mountGame, toast } from './table.js';
+import { randomDeal } from './engine.js';
+import { copyText } from './share.js';
+import { t, tp } from './strings.js';
+import { TUNABLES, GROUPS, TOKENS, FONTS, labState, setLab, resetLab, applyLab, exportLab, importLab, overrideCount, contrast, tunable } from './lab.js';
+
+await boot('../');
+
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter((x) => x != null && x !== false));
+  return e;
+};
+const msgKey = (key) => key.replace('.', '_');
+const fmt = (k, v) => (k.unit ? t('lab.unit.' + k.unit, { v: Number.isInteger(v) ? v : Number(v).toFixed(1) }) : t('lab.option.' + v));
+
+// The shipped colour of every token in both themes, read before any override applies.
+const BASE = { light: {}, dark: {} };
+{
+  const root = document.documentElement, labCss = document.getElementById('parlor-lab-css'), theme = root.getAttribute('data-theme');
+  labCss?.setAttribute('media', 'not all');
+  for (const th of ['light', 'dark']) {
+    root.setAttribute('data-theme', th);
+    const cs = getComputedStyle(root);
+    for (const { name } of TOKENS) BASE[th][name] = cs.getPropertyValue('--' + name).trim().toLowerCase();
+  }
+  root.setAttribute('data-theme', theme);
+  labCss?.removeAttribute('media');
+}
+
+let tab = 'motion';
+let view = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+
+// ---------- the sandbox table ----------
+const stage = h('section', { class: 'lab-stage', 'aria-label': t('lab.sandbox') });
+const tableHost = h('div', { class: 'lab-table' });
+let game;
+const nextDeal = () => game.newDeal(randomDeal());
+game = mountGame(tableHost, {
+  rulesId: 'parlor.rules.freecell', deal: randomDeal(), resume: false, restartInMenu: true,
+  title: t('lab.sandbox'),
+  onWin: () => { toast(t('lab.solved')); setTimeout(nextDeal, 900); },
+  menu: () => [{ label: t('lab.newDeal'), onClick: nextDeal }],
+});
+const sample = h('div', { class: 'lab-sample', 'aria-hidden': 'true' },
+  h('div', {}, h('span', { class: 'pa-label' }, t('lab.sample.label')), h('b', {}, t('lab.sample.value')), h('span', { class: 'lab-sample-note' }, t('lab.sample.note'))),
+  h('span', { class: 'pa-btn pa-btn-primary' }, t('lab.sample.button')));
+stage.append(h('p', { class: 'lab-stage-help' }, t('lab.sandboxHelp')), tableHost, sample);
+
+// ---------- header ----------
+const countEl = h('span', { class: 'lab-count' });
+const applyId = 'lab-apply-label';
+const applyToggle = P.Toggle({ checked: labState().apply, labelledBy: applyId, onChange: (v) => { setLab({ apply: v }); refresh(); } });
+const tabs = ['motion', 'theme', 'flags'].map((id) => h('button', {
+  type: 'button', role: 'tab', class: 'lab-tab', 'data-tab': id, onclick: () => { tab = id; renderPanel(); },
+}, t('lab.tabs.' + id)));
+const header = h('header', { class: 'lab-head' },
+  h('div', { class: 'lab-brand' }, h('a', { href: '../', class: 'lab-brand-name' }, t('pages.brand')), h('span', { class: 'lab-chip' }, t('lab.chip'))),
+  h('nav', { class: 'lab-tabs', role: 'tablist', 'aria-label': t('lab.tabsLabel') }, tabs),
+  h('div', { class: 'lab-head-actions' },
+    countEl,
+    h('label', { class: 'lab-apply' }, h('span', { id: applyId }, t('lab.applyToGames')), applyToggle),
+    h('button', { type: 'button', class: 'lab-ghost', onclick: () => { resetLab(); refresh(); renderPanel(); } }, t('lab.resetAll')),
+    h('button', { type: 'button', class: 'lab-ghost', onclick: () => { setLab({ on: false, apply: false }); location.href = '../'; } }, t('lab.turnOff'))));
+
+const panel = h('aside', { class: 'lab-panel', 'aria-label': t('lab.tunables') });
+document.getElementById('lab').replaceChildren(header, h('main', { class: 'lab-main' }, stage, panel));
+
+/** After any change: put values into effect, redraw the table, update counts and the export. */
+function refresh() {
+  applyLab();
+  game.render();
+  const s = labState(), n = overrideCount(s);
+  countEl.textContent = n ? tp('lab.changes', n) : t('lab.noChanges');
+  applyToggle.setValue(s.apply);
+  const out = document.getElementById('lab-export');
+  if (out) out.value = exportLab(s);
+}
+
+// ---------- knobs ----------
+function knobRow(k) {
+  const s = labState(), value = k.key in s.v ? s.v[k.key] : k.def;
+  const id = 'knob-' + msgKey(k.key);
+  const valueEl = h('span', { class: 'lab-value' });
+  const resetBtn = h('button', { type: 'button', class: 'lab-reset' }, t('lab.reset'));
+  const show = (v) => {
+    valueEl.textContent = fmt(k, v);
+    const changed = v !== k.def;
+    valueEl.classList.toggle('is-changed', changed);
+    resetBtn.hidden = !changed;
+  };
+  const set = (v) => {
+    const cur = labState().v, next = { ...cur };
+    if (v === k.def) delete next[k.key]; else next[k.key] = v;
+    setLab({ v: next }); show(v); refresh();
+  };
+  let control;
+  if (k.options) {
+    control = P.Segmented({ label: t('lab.knob.' + msgKey(k.key)), value, options: k.options.map((o) => [o, t('lab.option.' + o)]), onChange: set });
+    resetBtn.addEventListener('click', () => { control.setValue(k.def); set(k.def); });
+  } else {
+    control = h('input', { type: 'range', id, min: k.min, max: k.max, step: k.step, value, class: 'lab-range' });
+    control.addEventListener('input', () => set(Number(control.value)));
+    resetBtn.addEventListener('click', () => { control.value = k.def; set(k.def); });
+  }
+  show(value);
+  return h('div', { class: 'lab-knob' },
+    h('div', { class: 'lab-knob-head' }, k.options ? h('span', { class: 'lab-knob-label' }, t('lab.knob.' + msgKey(k.key))) : h('label', { for: id, class: 'lab-knob-label' }, t('lab.knob.' + msgKey(k.key))), valueEl),
+    control,
+    h('div', { class: 'lab-knob-foot' }, h('code', {}, k.key), h('span', {}, t('lab.shipped', { value: fmt(k, k.def) })), resetBtn));
+}
+
+function motionPanel() {
+  return GROUPS.map((g) => h('section', { class: 'lab-group' },
+    h('h3', {}, t('lab.group.' + g)),
+    ['lift', 'drop', 'auto'].includes(g) ? h('p', { class: 'lab-note' }, t('lab.groupNote.' + g)) : null,
+    TUNABLES.filter((k) => k.group === g).map(knobRow)));
+}
+
+// ---------- theme ----------
+function themePanel() {
+  const rows = [];
+  const value = (name) => labState().tokens[view][name] || BASE[view][name];
+  const paint = () => rows.forEach((r) => r.update());
+  const themeSeg = P.Segmented({ label: t('lab.themeLabel'), value: view, options: [['light', t('lab.themeDay')], ['dark', t('lab.themeNight')]],
+    onChange: (v) => { view = v; document.documentElement.setAttribute('data-theme', v); renderPanel(); } });
+  const groups = ['table', 'cards', 'chrome'].map((g) => h('section', { class: 'lab-group' },
+    h('h3', {}, t('lab.tokenGroup.' + g)),
+    TOKENS.filter((x) => x.group === g).map((tok) => {
+      const input = h('input', { type: 'color', class: 'lab-color', 'aria-label': t('lab.tokenColor', { name: tok.name }) });
+      const sub = h('span', { class: 'lab-token-sub' });
+      const chip = tok.check ? h('span', { class: 'lab-chip-check' }) : null;
+      const resetBtn = h('button', { type: 'button', class: 'lab-reset' }, t('lab.reset'));
+      const row = h('div', { class: 'lab-token' }, input, h('div', { class: 'lab-token-text' }, h('code', {}, tok.name), sub), chip, resetBtn);
+      row.update = () => {
+        const v = value(tok.name), changed = !!labState().tokens[view][tok.name];
+        if (document.activeElement !== input) input.value = v;
+        sub.textContent = v + (changed ? ' · ' + t('lab.was', { value: BASE[view][tok.name] }) : '') + (tok.check ? ' · ' + t('lab.against', { token: tok.check[0] }) : '');
+        resetBtn.hidden = !changed;
+        if (chip) {
+          const r = contrast(v, value(tok.check[0])), ok = r >= tok.check[1];
+          chip.textContent = ok ? t('lab.pass', { ratio: r.toFixed(1) }) : t('lab.below', { ratio: r.toFixed(1), min: tok.check[1] });
+          chip.classList.toggle('is-low', !ok);
+        }
+      };
+      const set = (v) => {
+        const s = labState(), tokens = { ...s.tokens, [view]: { ...s.tokens[view] } };
+        if (!v || v === BASE[view][tok.name]) delete tokens[view][tok.name]; else tokens[view][tok.name] = v;
+        setLab({ tokens }); refresh(); paint();
+      };
+      input.addEventListener('input', () => set(input.value.toLowerCase()));
+      resetBtn.addEventListener('click', () => { set(null); input.value = BASE[view][tok.name]; });
+      rows.push(row);
+      return row;
+    })));
+  const fontSelect = (role, labelKey) => {
+    const id = 'font-' + role;
+    const sel = h('select', { id, class: 'lab-select' }, FONTS[role].map((f, i) => h('option', { value: f }, i === 0 ? t('lab.fontShipped', { font: f }) : f)));
+    sel.value = labState().fonts[role] || FONTS[role][0];
+    sel.addEventListener('change', () => {
+      const fonts = { ...labState().fonts };
+      if (sel.value === FONTS[role][0]) delete fonts[role]; else fonts[role] = sel.value;
+      setLab({ fonts }); refresh();
+    });
+    return h('label', { for: id, class: 'lab-field' }, h('span', {}, t(labelKey)), sel);
+  };
+  setTimeout(paint);
+  return [
+    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.themeLabel')), themeSeg),
+    ...groups,
+    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.type')), fontSelect('display', 'lab.fontDisplay'), fontSelect('ui', 'lab.fontUi'), h('p', { class: 'lab-note' }, t('lab.fontNote'))),
+  ];
+}
+
+function flagsPanel() {
+  return [h('section', { class: 'lab-group' }, h('h3', {}, t('lab.tabs.flags')), h('p', { class: 'lab-note' }, t('lab.flagsHelp')), knobRow(tunable('share.format')))];
+}
+
+// ---------- export / import ----------
+function exportPanel() {
+  const out = h('textarea', { id: 'lab-export', class: 'lab-code', readonly: true, rows: 8, 'aria-label': t('lab.exportTitle') });
+  out.value = exportLab();
+  const input = h('textarea', { class: 'lab-code', rows: 4, placeholder: t('lab.importPlaceholder'), 'aria-label': t('lab.importTitle') });
+  return [
+    h('section', { class: 'lab-group lab-export' },
+      h('div', { class: 'lab-row' }, h('h3', {}, t('lab.exportTitle')),
+        h('button', { type: 'button', class: 'lab-ghost-dark', onclick: async () => toast(await copyText(out.value) ? t('lab.copied') : t('lab.copyFailed')) }, t('lab.copyJson'))),
+      h('p', { class: 'lab-note' }, t('lab.exportHelp')), out),
+    h('section', { class: 'lab-group' },
+      h('div', { class: 'lab-row' }, h('h3', {}, t('lab.importTitle')),
+        h('button', { type: 'button', class: 'lab-ghost-dark', onclick: () => {
+          try { const n = importLab(input.value); input.value = ''; refresh(); renderPanel(); toast(tp('lab.imported', n)); } catch { toast(t('lab.importBad')); }
+        } }, t('lab.importApply'))),
+      input),
+    h('p', { class: 'lab-note lab-foot' }, t('lab.applyHelp')),
+    h('p', { class: 'lab-note lab-foot' }, t('lab.notALock')),
+  ];
+}
+
+function renderPanel() {
+  tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  sample.hidden = tab !== 'theme';
+  if (tab !== 'theme') document.documentElement.setAttribute('data-theme', view === 'dark' ? 'dark' : 'light');
+  const body = tab === 'motion' ? motionPanel() : tab === 'theme' ? themePanel() : flagsPanel();
+  panel.replaceChildren(...body, ...exportPanel());
+  refresh();
+}
+
+renderPanel();

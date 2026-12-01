@@ -125,6 +125,16 @@ tests/fixtures/solutions.json  generated; don't edit by hand
 tests/e2e.py              Playwright: plays full games through the UI, checks offline + share card, shares and opens a replay
 ```
 
+## Parlor Lab (tinkering)
+
+A hidden page at `/lab/` for trying out drag feel, motion, colours and fonts on a real sandbox table.
+
+- **Get there:** add `?lab=1` to any page, or tap the Parlor wordmark 7 times on the home screen. Once on, Lab shows up in each game's Menu and as a LAB link on the home screen. `?lab=0` or *Turn Lab off* hides it again.
+- **Drag & motion:** drag threshold, double-tap window, drop target rule, tilt, drop glide and overshoot, auto-play speed and easing, card fan. Each shows the shipped value and has its own Reset.
+- **Theme & type:** day and night colours, with contrast checks against what each colour sits on, plus display and UI fonts.
+- **Apply to my games:** off by default, so changes stay in the sandbox. When it's on, games use your values and the bar shows **· LAB**. Games played with Lab applied don't count toward stats or the Daily streak.
+- **Export / Import:** values live in this browser (`parlor.lab.v1`). Export copies them as JSON. Paste that JSON into a chat to ship the values as new defaults, or Import it on another device.
+
 ## Notes and next steps
 
 - **Deal 11982** is the one unsolvable deal in 1–32000. Random deals and the daily skip it. `node tools/test.mjs --daily-check --days N` runs the solver over upcoming daily deals before they go live.

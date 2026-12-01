@@ -405,7 +405,9 @@
     "noscript": "Parlor needs JavaScript to deal the cards.",
     "brand": "Parlor",
     "brandHome": "Parlor home",
-    "freecellTable": "FreeCell table"
+    "freecellTable": "FreeCell table",
+    "labTitle": "Lab — Parlor",
+    "labDescription": "Tunables and a sandbox for Parlor."
   },
 
   "replay": {
@@ -473,5 +475,120 @@
     "broken": "This replay link is damaged or from a newer Parlor.",
     "brokenHelp": "Ask for the link again, or check that it was copied in full.",
     "notThisDeal": "This replay doesn’t match its deal, so it can’t be shown."
+  },
+
+  "lab": {
+    "_note": "Parlor Lab, the admin tunables page (site/lab/, site/js/lab.js). Knob keys use _ where the code uses a dot (drag_threshold = drag.threshold).",
+    "chip": "LAB",
+    "open": "Lab",
+    "title": "Parlor Lab",
+    "notCounted": "Lab game solved in {time}, {moves} moves. Lab games don’t count.",
+    "tabsLabel": "Lab sections",
+    "tabs": {
+      "motion": "Drag & motion",
+      "theme": "Theme & type",
+      "flags": "Flags"
+    },
+    "applyToGames": "Apply to my games",
+    "applyHelp": "While it’s on, your games use these values, show LAB, and don’t count toward stats or your streak.",
+    "resetAll": "Reset all",
+    "turnOff": "Turn Lab off",
+    "changes": {
+      "one": "1 change",
+      "other": "{count} changes"
+    },
+    "noChanges": "No changes",
+    "notALock": "Lab isn’t a lock: anyone who knows ?lab=1 can open it.",
+    "sandbox": "Sandbox",
+    "sandboxHelp": "A real table with no saves, stats or analytics. Drag cards around to feel the values.",
+    "newDeal": "New sandbox deal",
+    "solved": "Solved. Dealing another.",
+    "tunables": "Tunables",
+    "shipped": "shipped {value}",
+    "reset": "Reset",
+    "group": {
+      "input": "Input",
+      "lift": "Lift · while you drag",
+      "drop": "Drop · after a drag",
+      "auto": "Auto-play · cards going home by themselves",
+      "other": "Other moves",
+      "layout": "Layout"
+    },
+    "groupNote": {
+      "lift": "Tilt = resting tilt + sideways speed × momentum, capped at max. It springs back as you slow down.",
+      "drop": "A dragged card springs into place, overshooting before it settles.",
+      "auto": "One after another and smooth, never springy."
+    },
+    "knob": {
+      "drag_threshold": "Drag threshold",
+      "tap_doubleMs": "Double-tap window",
+      "drop_rule": "Drop target",
+      "lift_momentum": "Tilt from momentum",
+      "lift_maxTilt": "Max tilt",
+      "drop_ms": "Glide to pile",
+      "drop_overshoot": "Overshoot",
+      "auto_ms": "Glide home",
+      "auto_stagger": "Gap between cards",
+      "auto_easing": "Easing",
+      "tap_ms": "Tap and keyboard moves",
+      "undo_ms": "Undo and restart",
+      "card_fan": "Fan offset",
+      "share_format": "Share text"
+    },
+    "option": {
+      "overlap": "Most overlap",
+      "pointer": "Under finger",
+      "smooth": "Smooth",
+      "ease-out": "Ease out",
+      "linear": "Linear",
+      "squares": "Squares",
+      "bars": "Bars",
+      "short": "One line"
+    },
+    "unit": {
+      "px": "{v} px",
+      "ms": "{v} ms",
+      "deg": "{v}°",
+      "pct": "{v}%"
+    },
+    "themeLabel": "Theme",
+    "themeDay": "Day",
+    "themeNight": "Night",
+    "tokens": "Colours",
+    "tokenGroup": {
+      "table": "Table",
+      "cards": "Cards",
+      "chrome": "Chrome"
+    },
+    "tokenColor": "{name} colour",
+    "was": "was {value}",
+    "against": "on {token}",
+    "pass": "{ratio}:1 Pass",
+    "below": "{ratio}:1 Below {min}",
+    "type": "Type",
+    "fontDisplay": "Display font",
+    "fontUi": "UI font",
+    "fontShipped": "{font} (shipped)",
+    "fontNote": "Other fonts load from Google Fonts, so they need a connection.",
+    "sample": {
+      "label": "Streak",
+      "value": "12 days",
+      "note": "Solved 41 of 44 · best 2:58",
+      "button": "Play today’s deal"
+    },
+    "flagsHelp": "Feature flags. In your games they apply only while Apply to my games is on.",
+    "exportTitle": "Export",
+    "exportHelp": "Only what you changed. Paste it into chat or a PR to make these the new defaults.",
+    "copyJson": "Copy JSON",
+    "copied": "Copied.",
+    "copyFailed": "Couldn’t copy here. Select the text instead.",
+    "importTitle": "Import",
+    "importPlaceholder": "Paste a Lab export",
+    "importApply": "Apply",
+    "imported": {
+      "one": "Imported 1 change.",
+      "other": "Imported {count} changes."
+    },
+    "importBad": "That isn’t a Lab export."
   }
 }

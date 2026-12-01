@@ -30,4 +30,5 @@ Copy in the designs is a starting point; the app's live text is in `site/copy/en
 | Share the how | `openShare()` in `site/js/daily-page.js`, `qrSvg()` in `site/js/share.js` |
 | Opening a replay, Replay viewer | `site/js/replay-view.js` |
 | Restart deal, Quick restart | `restartDeal()` in `site/js/table.js` (game bar, Menu, and the "No more moves" sheet) |
+| Parlor Lab (page, tabs, Apply, LAB chip, export) | `site/lab/`, `site/js/lab-page.js`; knobs and storage in `site/js/lab.js` (`TUNABLES`, `applyLab()`); games read values via `tune()` |
 | PWA checklist | `site/manifest.webmanifest`, `site/sw.js`, `site/js/pwa.js` |

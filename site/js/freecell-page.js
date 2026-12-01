@@ -3,8 +3,11 @@ import { mountGame } from './table.js';
 import { randomDeal } from './engine.js';
 import { read, write, formatTime, recordStats, markPlayed, persist } from './store.js';
 import { t } from './strings.js';
+import { labActive } from './lab.js';
 
 await boot('../');
+// Games played with Lab values applied never count toward stats (site/js/lab.js).
+const countStats = (key, r) => (labActive() ? (read(key, null) || { played: 0, won: 0, streak: 0, best: null }) : recordStats(key, r));
 
 const params = new URLSearchParams(location.search);
 if (params.get('deal') === 'daily') location.replace('../daily/#play');
@@ -62,7 +65,7 @@ function confirmLeave(then, keep) {
     title: t('freecell.leaveTitle'),
     children: [Object.assign(document.createElement('p'), { className: 'pl-p', textContent: t('freecell.leaveBody') })],
     footer: [
-      P.Button({ label: t('freecell.leave'), variant: 'primary', onClick: () => { close(); recordStats(statsKey, { won: false }); then(); } }),
+      P.Button({ label: t('freecell.leave'), variant: 'primary', onClick: () => { close(); countStats(statsKey, { won: false }); then(); } }),
       P.Button({ label: t('freecell.keepPlaying'), onClick: () => close() }),
     ],
     onClose: () => close(),
@@ -70,7 +73,7 @@ function confirmLeave(then, keep) {
 }
 
 function newGame(skipConfirm) {
-  if (skipConfirm) { if (ctl.inProgress) recordStats(statsKey, { won: false }); return start(pickDeal()); }
+  if (skipConfirm) { if (ctl.inProgress) countStats(statsKey, { won: false }); return start(pickDeal()); }
   confirmLeave(() => start(pickDeal()));
 }
 
@@ -91,7 +94,7 @@ function chooseDeal() {
 }
 
 function showWin(result) {
-  const s = recordStats(statsKey, { won: true, time: result.time });
+  const s = countStats(statsKey, { won: true, time: result.time });
   persist();
   let close;
   close = P.openSheet(P.WinDialog({
