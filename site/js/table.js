@@ -8,7 +8,7 @@
 //  - keyboard: arrows move between piles, Enter/Space picks up and drops,
 //    U undo, H hint, Esc clears the selection
 
-import { createEngine } from './engine.js';
+import { createEngine, rankN } from './engine.js';
 import { read, write, remove, formatTime } from './store.js';
 import { P, getSettings, setSettings } from './boot.js';
 import { statsGroup } from './stats-file.js';
@@ -249,8 +249,30 @@ export function mountGame(host, o) {
       el.tabIndex = 0;
       if (!el.getAttribute('aria-label')) { const [z, i] = el.dataset.pile.split('.'); el.setAttribute('aria-label', t('table.pile.' + z, { n: +i + 1 })); }
     });
+    if (s.play.nextCards) markNextCards(table);
     if (focusPid) host.querySelector(`[data-pile="${focusPid}"]`)?.focus({ preventScroll: true });
     animateFrom(rects, anim);
+  }
+
+  /**
+   * "Highlight next cards" setting: for each suit, the lowest card that isn't home yet (one above
+   * its foundation's top card, an ace when there's none) gets .is-next wherever it sits, buried
+   * cards included. Free help, like hints.
+   */
+  function markNextCards(table) {
+    const next = {};
+    for (const p of state[engine.zones.foundation]) {
+      if (p.length) { const top = p[p.length - 1]; next[top.suit] = Math.max(next[top.suit] || 1, rankN(top.rank) + 1); }
+    }
+    const isNext = (c) => c && !c.faceDown && rankN(c.rank) === (next[c.suit] || 1);
+    table.querySelectorAll('.pl-board > [data-pile]').forEach((el) => {
+      const [zone, i] = el.dataset.pile.split('.');
+      if (zone === engine.zones.foundation) return;
+      const pile = state[zone] && state[zone][+i];
+      if (!pile) return;
+      const cards = el.classList.contains('pl-card') ? [el] : [...el.querySelectorAll(':scope > .pl-card')];
+      cards.forEach((card, k) => { if (isNext(pile[k])) card.classList.add('is-next'); });
+    });
   }
 
   // ---------- moves ----------
