@@ -266,10 +266,29 @@ async def replays():
         print('errors', errs)
         await b.close()
 
+async def nextcards():
+    # Settings → Highlight next cards marks the lowest card of each suit not yet home.
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await (await b.new_context(viewport={'width':390,'height':844})).new_page(); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'freecell/?deal=617'); await pg.wait_for_timeout(500)
+        before = await pg.locator('.pl-card.is-next').count()
+        await pg.get_by_role('button', name='Menu').click(); await pg.wait_for_timeout(200)
+        await pg.get_by_role('button', name='Settings').click(); await pg.wait_for_timeout(300)
+        await pg.get_by_role('switch', name='Highlight next cards').click(); await pg.wait_for_timeout(200)
+        await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+        labels = await pg.locator('.pl-card.is-next').evaluate_all("e => e.map(x => x.getAttribute('aria-label'))")
+        print('next cards: before', before, 'after', sorted(labels))
+        assert before == 0 and sorted(labels) == ['Ace of clubs', 'Ace of diamonds', 'Ace of hearts', 'Ace of spades']
+        print('errors', errs); assert not errs
+        await b.close()
+
 async def main():
     await play()
     await pwa()
     await calendar()
     await replays()
+    await nextcards()
 
 asyncio.run(main())
