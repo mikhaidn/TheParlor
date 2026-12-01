@@ -38,6 +38,7 @@ const ASSETS = [
   "./js/engine.js",
   "./js/freecell-page.js",
   "./js/launcher.js",
+  "./js/motion.js",
   "./js/pwa.js",
   "./js/replay-code.js",
   "./js/replay-view.js",
