@@ -18,7 +18,7 @@ CHROME = os.environ.get('CHROME')  # optional path to a Chrome binary
 async def get_solution(pg, deal):
     return await pg.evaluate("""async (deal) => {
       const { tableSolution } = await import('/tools/solver.js');
-      return tableSolution(window.Parlor, deal);
+      return tableSolution(window.Parlor, deal, { limit: 400000 });
     }""", deal)
 
 async def card_el(pg, pid, index):
@@ -166,7 +166,7 @@ async def calendar():
         print('detail', await pg.locator('.pd-detail-chip').text_content(), '|', await pg.locator('.pd-detail-note').text_content())
         await pg.get_by_role('link', name='Play this deal').click(); await pg.wait_for_timeout(500)
         print('bar', await pg.locator('.pl-bar-deal').text_content(), pg.url)
-        sol = await pg.evaluate("""async () => { const { tableSolution } = await import('/tools/solver.js'); const { dealFor } = await import('../js/daily.js'); return tableSolution(window.Parlor, dealFor(50)); }""")
+        sol = await pg.evaluate("""async () => { const { tableSolution } = await import('/tools/solver.js'); const { dealFor } = await import('../js/daily.js'); return tableSolution(window.Parlor, dealFor(50), { limit: 400000 }); }""")
         for m in sol:
             await (await card_el_cal(pg, m['from'], m['index'])).click(position={'x':8,'y':6})
             await pg.locator(f'[data-pile="{m["to"]}"]').click(position={'x':8,'y':6})
@@ -199,6 +199,11 @@ async def replays():
                 await pg.screenshot(path=out + '/shot-restart-toast.png')
                 await pg.locator('.pa-toast-action').click(); await pg.wait_for_timeout(300)
                 print('after toast undo moves', await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.game')).moves.length"))
+                await pg.locator('.pl-bar-actions').get_by_role('button', name='Restart', exact=True).click(); await pg.wait_for_timeout(300)
+                print('bar restart moves', await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.game')).moves.length"), 'sheet open', await pg.locator('.pl-scrim').count())
+                await pg.screenshot(path=out + '/shot-bar-restart.png')
+                await pg.locator('.pa-toast-action').click(); await pg.wait_for_timeout(300)
+                print('bar restart undone moves', await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.game')).moves.length"))
             if i == 9:
                 await tap_move(pg, sol[i]); await pg.wait_for_timeout(200)
                 await pg.get_by_role('button', name='Undo').click(); await pg.wait_for_timeout(200)

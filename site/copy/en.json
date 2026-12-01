@@ -53,6 +53,7 @@
     "stuckBody": "Undo a few moves to try another way, or start fresh.",
     "nothingToMove": "Nothing to move.",
     "restartDeal": "Restart deal",
+    "restartShort": "Restart",
     "restartHelp": "Back to the first layout. Streak and clock carry on.",
     "restarted": "Deal restarted. The clock keeps running.",
     "restartUndo": "Undo",

@@ -45,10 +45,10 @@ input[type=range]{accent-color:#1f5b43}
       <section aria-labelledby="stage-h" style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
         <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap">
           <h1 id="stage-h" style="margin: 0; font-family: Fraunces, Georgia, serif; font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em">Drag sandbox</h1>
-          <div style="font-size: 14px; line-height: 20px; color: #5b605c">Drag the 7 onto the 8 of clubs. Try the 9, or drop between columns. Tap twice to test double-tap.</div>
+          <div style="font-size: 14px; line-height: 20px; color: #5b605c">Fling the 7 around: it tilts with your speed. Drop it on the 8 of clubs to feel the spring.</div>
         </div>
 
-        <div onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerCancel="{{cancel}}" style="position: relative; height: 560px; border-radius: 16px; background: #1f5b43; overflow: hidden; touch-action: none; user-select: none">
+        <div onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerCancel="{{cancel}}" style="position: relative; height: 520px; border-radius: 16px; background: #1f5b43; overflow: hidden; touch-action: none; user-select: none">
           <sc-for list="{{cols}}" as="col" hint-placeholder-count="3">
             <div style="{{col.slotCss}}"></div>
             <div style="{{col.labelCss}}">{{col.label}}</div>
@@ -73,13 +73,33 @@ input[type=range]{accent-color:#1f5b43}
           </button>
 
           <div aria-live="polite" style="position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
-            <span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 4px; background: #17462f; color: #f4efe3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">{{readPointer}}</span>
-            <span style="display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 4px; background: #17462f; color: #f4efe3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">{{readDist}}</span>
+            <span style="display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 4px; background: #17462f; color: #f4efe3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">{{readPointer}}</span>
+            <span style="display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 4px; background: #17462f; color: #f4efe3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">{{readTilt}}</span>
             <span style="display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 4px; background: #17462f; color: #f4efe3; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">{{readHit}}</span>
             <span style="flex-grow: 1"></span>
             <span style="font-size: 14px; line-height: 20px; color: #f4efe3; font-weight: 600">{{result}}</span>
             <button type="button" onClick="{{resetCard}}" style="min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #8fb9a3; background: transparent; color: #f4efe3; font-size: 14px; font-weight: 600; cursor: pointer">Put it back</button>
           </div>
+        </div>
+
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 8px">
+          <h2 style="margin: 0; font-family: Fraunces, Georgia, serif; font-size: 22px; line-height: 28px; font-weight: 600">Auto-play</h2>
+          <div style="font-size: 14px; line-height: 20px; color: #5b605c; font-variant-numeric: tabular-nums">{{autoSummary}}</div>
+        </div>
+        <div style="position: relative; height: 150px; border-radius: 16px; background: #1f5b43; overflow: hidden">
+          <sc-for list="{{autoSlots}}" as="sl" hint-placeholder-count="6">
+            <div style="{{sl.css}}">
+              <sc-if value="{{sl.isHome}}" hint-placeholder-val="{{ false }}">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="#8fb9a3" aria-hidden="true"><path d="{{sl.d}}"></path></svg>
+              </sc-if>
+            </div>
+          </sc-for>
+          <sc-for list="{{autoCards}}" as="c" hint-placeholder-count="4">
+            <div aria-label="{{c.name}}" style="{{c.css}}">
+              <div style="{{c.cornerCss}}">{{c.rank}}<svg width="12" height="12" viewBox="0 0 24 24" fill="{{c.ink}}" aria-hidden="true"><path d="{{c.d}}"></path></svg></div>
+            </div>
+          </sc-for>
+          <button type="button" onClick="{{toggleAuto}}" style="position: absolute; right: 16px; bottom: 16px; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 0; background: #d4ad55; color: #2a2110; font-size: 15px; font-weight: 600; cursor: pointer">{{autoLabel}}</button>
         </div>
 
         <div style="display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; line-height: 20px">
@@ -103,10 +123,22 @@ input[type=range]{accent-color:#1f5b43}
       </section>
 
       <aside aria-labelledby="knobs-h" style="flex: 1 1 340px; min-width: 0; background: #ffffff; border-radius: 16px; box-shadow: 0 1px 2px rgba(29,31,30,0.08), 0 6px 18px rgba(29,31,30,0.08); padding: 20px; display: flex; flex-direction: column; gap: 18px">
-        <h2 id="knobs-h" style="margin: 0; font-family: Fraunces, Georgia, serif; font-size: 20px; line-height: 26px; font-weight: 600">Tunables</h2>
-        <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+          <h2 id="knobs-h" style="margin: 0; font-family: Fraunces, Georgia, serif; font-size: 20px; line-height: 26px; font-weight: 600">Tunables</h2>
+          <div role="group" aria-label="Presets" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: #f6f2e8; border-radius: 10px; padding: 4px; width: 200px">
+            <sc-for list="{{presets}}" as="p" hint-placeholder-count="2">
+              <button type="button" aria-pressed="{{p.on}}" onClick="{{p.pick}}" style="min-height: 36px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; {{p.css}}">{{p.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
           <section id="{{g.id}}" style="display: flex; flex-direction: column; gap: 12px">
-            <div style="font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; color: #5b605c">{{g.title}}</div>
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <div style="font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; color: #5b605c">{{g.title}}</div>
+              <sc-if value="{{g.hasNote}}" hint-placeholder-val="{{ false }}">
+                <div style="font-size: 13px; line-height: 18px; color: #5b605c">{{g.note}}</div>
+              </sc-if>
+            </div>
             <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
               <div style="display: flex; flex-direction: column; gap: 4px">
                 <div style="display: flex; align-items: baseline; gap: 8px">
@@ -151,16 +183,22 @@ input[type=range]{accent-color:#1f5b43}
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1160}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = {
-      v: { 'drag.threshold': 10, 'glide.ms': 240, 'lift.scale': 1.04 },
+      v: { ...this.proposed() },
       home: 'a', phase: 'idle', press: null, dx: 0, dy: 0, dist: 0, hit: null, overlap: 0,
+      tilt: 0, speed: 0,
       pointer: 'mouse', result: 'Ready', lastUp: 0,
-      showZones: false, showRing: true, reduce: false, slow: false, apply: false,
+      showZones: false, showRing: true, reduce: false, slow: false, apply: false, autoPlayed: false,
     };
+    this.vx = 0; this.lastX = 0; this.lastT = 0; this.raf = 0;
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); }
+  proposed() {
+    return { 'lift.momentum': 6, 'lift.maxTilt': 10, 'drop.ms': 260, 'drop.overshoot': 8, 'auto.ms': 280, 'auto.easing': 'smooth', 'auto.stagger': 90 };
   }
   defs() {
     return [
@@ -169,12 +207,21 @@ class Component extends DCLogic {
         { key: 'tap.doubleMs', label: 'Double-tap window', min: 150, max: 700, step: 10, def: 400, unit: ' ms' },
         { key: 'drop.rule', label: 'Drop target', def: 'overlap', options: [['overlap', 'Most overlap'], ['pointer', 'Under finger'], ['nearest', 'Nearest']] },
       ]},
-      { title: 'MOTION', items: [
-        { key: 'glide.ms', label: 'Glide to pile', min: 0, max: 600, step: 10, def: 180, unit: ' ms' },
-        { key: 'glide.easing', label: 'Glide easing', def: 'ease-out', options: [['ease-out', 'Ease out'], ['overshoot', 'Overshoot'], ['linear', 'Linear']] },
+      { title: 'LIFT · WHILE YOU DRAG', note: 'Tilt = resting tilt + speed × momentum, capped at max. It springs back as you slow down.', items: [
         { key: 'lift.y', label: 'Lift height', min: 0, max: 16, step: 1, def: 6, unit: ' px' },
-        { key: 'lift.tilt', label: 'Lift tilt', min: -8, max: 8, step: 0.5, def: -2, unit: '°' },
+        { key: 'lift.tilt', label: 'Resting tilt', min: -8, max: 8, step: 0.5, def: -2, unit: '°' },
+        { key: 'lift.momentum', label: 'Tilt from momentum', min: 0, max: 16, step: 0.5, def: 0, unit: '° per px/ms', isNew: true },
+        { key: 'lift.maxTilt', label: 'Max tilt', min: 0, max: 20, step: 1, def: 12, unit: '°', isNew: true },
         { key: 'lift.scale', label: 'Lift scale', min: 1, max: 1.12, step: 0.01, def: 1, unit: '×', isNew: true },
+      ]},
+      { title: 'DROP · AFTER A DRAG', note: 'A dragged card springs into place, overshooting a little before it settles.', items: [
+        { key: 'drop.ms', label: 'Glide to pile', min: 0, max: 600, step: 10, def: 180, unit: ' ms' },
+        { key: 'drop.overshoot', label: 'Overshoot', min: 0, max: 20, step: 1, def: 0, unit: '%', isNew: true },
+      ]},
+      { title: 'AUTO-PLAY · CARDS GOING HOME BY THEMSELVES', note: 'One after another and smooth, never springy, so it reads as the game moving, not you.', items: [
+        { key: 'auto.ms', label: 'Glide home', min: 0, max: 600, step: 10, def: 180, unit: ' ms' },
+        { key: 'auto.easing', label: 'Easing', def: 'ease-out', options: [['smooth', 'Smooth'], ['ease-out', 'Ease out'], ['linear', 'Linear']] },
+        { key: 'auto.stagger', label: 'Gap between cards', min: 0, max: 200, step: 10, def: 0, unit: ' ms', isNew: true },
       ]},
       { title: 'LAYOUT', items: [
         { key: 'card.width', label: 'Card width', min: 34, max: 112, step: 1, def: 72, unit: ' px' },
@@ -192,13 +239,19 @@ class Component extends DCLogic {
   }
   setVal(key, value) { this.setState({ v: { ...this.state.v, [key]: value } }); }
   clearVal(key) { const v = { ...this.state.v }; delete v[key]; this.setState({ v }); }
+  springEase(pct) {
+    // cubic-bezier with y1 > 1 overshoots by roughly pct %.
+    return pct > 0 ? `cubic-bezier(0.3, ${(1 + pct * 0.045).toFixed(3)}, 0.5, 1)` : 'cubic-bezier(0.2, 0, 0, 1)';
+  }
+  autoEase(name) {
+    return { smooth: 'cubic-bezier(0.45, 0, 0.25, 1)', 'ease-out': 'ease-out', linear: 'linear' }[name] || 'ease-out';
+  }
 
   geo() {
     const cw = this.val('card.width'), ch = Math.round(cw * 1.4), fan = this.val('card.fan'), gap = this.val('col.gap');
     const x0 = 40, top = 64;
     const xs = [0, 1, 2].map((i) => x0 + i * (cw + gap * 3));
-    const piles = { a: 2, b: 2, c: 2 };
-    return { cw, ch, fan, gap, xs, top, piles };
+    return { cw, ch, fan, gap, xs, top, piles: { a: 2, b: 2, c: 2 } };
   }
   homeXY(g, home) {
     const i = { a: 0, b: 1, c: 2 }[home];
@@ -212,11 +265,23 @@ class Component extends DCLogic {
       const r = { l: g.xs[i], t: g.top, r: g.xs[i] + g.cw, b: g.top + g.ch + g.fan * g.piles[id] };
       let score = 0;
       if (rule === 'pointer') score = px >= r.l && px <= r.r && py >= r.t && py <= r.b ? 1 : 0;
-      else if (rule === 'nearest') { const d = Math.hypot(x + g.cw / 2 - (r.l + g.cw / 2), y - (r.b - g.ch)); score = d < g.cw * 1.6 ? 1 / (1 + d) : 0; }
+      else if (rule === 'nearest') { const d = Math.hypot(x - r.l, y - (r.b - g.ch)); score = d < g.cw * 1.6 ? 1 / (1 + d) : 0; }
       else { const w = Math.min(x + g.cw, r.r) - Math.max(x, r.l), h = Math.min(y + g.ch, r.b) - Math.max(y, r.t); score = w > 0 && h > 0 ? (w * h) / (g.cw * g.ch) : 0; }
       if (score > bestScore) { bestScore = score; best = id; }
     });
     return { id: best, overlap: rule === 'overlap' ? bestScore : null };
+  }
+  // Momentum tilt: each frame, velocity decays when the pointer rests, and the tilt
+  // chases its target with a light spring.
+  tick() {
+    if (this.state.phase !== 'dragging') { this.raf = 0; return; }
+    const now = performance.now();
+    if (now - this.lastT > 40) this.vx *= 0.82;
+    const rest = this.val('lift.tilt'), max = this.val('lift.maxTilt');
+    const target = Math.max(rest - max, Math.min(rest + max, rest + this.vx * this.val('lift.momentum')));
+    const tilt = this.state.tilt + (target - this.state.tilt) * 0.22;
+    if (Math.abs(tilt - this.state.tilt) > 0.02 || Math.abs(this.vx - this.state.speed) > 0.01) this.setState({ tilt, speed: this.vx });
+    this.raf = requestAnimationFrame(() => this.tick());
   }
 
   renderVals() {
@@ -228,48 +293,47 @@ class Component extends DCLogic {
       c: 'M12 3a3.8 3.8 0 0 1 3.6 5A3.8 3.8 0 1 1 13.4 15l1.1 6h-5l1.1-6a3.8 3.8 0 1 1-2.2-7A3.8 3.8 0 0 1 12 3z',
     };
     const RED = { h: 1, d: 1 };
+    const slow = s.slow ? 5 : 1;
     const pip = Math.max(10, Math.round(g.cw * 0.22)), idx = Math.max(12, Math.round(g.cw * 0.28));
     const piles = { a: [['K', 'd'], ['10', 'c']], b: [['Q', 'h'], ['8', 'c']], c: [['J', 's'], ['9', 'd']] };
-    const cardBase = (x, y) => `position: absolute; left: ${x}px; top: ${y}px; width: ${g.cw}px; height: ${g.ch}px; box-sizing: border-box; border-radius: ${Math.round(g.cw * 0.083)}px; background: #fbf7ec; box-shadow: 0 0 0 1px #d6ccb6 inset, 0 1px 2px rgba(0,0,0,0.28)`;
+    const radius = Math.round(g.cw * 0.083);
+    const cardBase = (x, y) => `position: absolute; left: ${x}px; top: ${y}px; width: ${g.cw}px; height: ${g.ch}px; box-sizing: border-box; border-radius: ${radius}px; background: #fbf7ec; box-shadow: 0 0 0 1px #d6ccb6 inset, 0 1px 2px rgba(0,0,0,0.28)`;
     const cornerCss = `position: absolute; left: ${Math.round(g.cw * 0.08)}px; right: ${Math.round(g.cw * 0.08)}px; top: ${Math.round(g.cw * 0.06)}px; display: flex; justify-content: space-between; align-items: center; font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: ${idx}px; line-height: ${idx}px`;
 
     const cols = ['a', 'b', 'c'].map((id, i) => {
       const valid = id === 'b';
       const hover = s.phase === 'dragging' && s.hit === id;
       const ring = hover ? (valid ? '0 0 0 3px #f4d27a' : '0 0 0 3px #e5685d') : '0 0 0 1px #8fb9a3 inset';
-      const zoneH = g.ch + g.fan * g.piles[id];
       return {
         label: ['Column 1', 'Column 2 · valid', 'Column 3 · not valid'][i],
-        slotCss: `position: absolute; left: ${g.xs[i]}px; top: ${g.top}px; width: ${g.cw}px; height: ${g.ch}px; box-sizing: border-box; border-radius: ${Math.round(g.cw * 0.083)}px; background: #17462f; box-shadow: ${ring}`,
+        slotCss: `position: absolute; left: ${g.xs[i]}px; top: ${g.top}px; width: ${g.cw}px; height: ${g.ch}px; box-sizing: border-box; border-radius: ${radius}px; background: #17462f; box-shadow: ${ring}`,
         labelCss: `position: absolute; left: ${g.xs[i]}px; top: 24px; width: ${g.cw + g.gap * 3}px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em; color: #bcd2c5; white-space: nowrap`,
         showZone: s.showZones && id !== s.home,
-        zoneCss: `position: absolute; left: ${g.xs[i]}px; top: ${g.top}px; width: ${g.cw}px; height: ${zoneH}px; box-sizing: border-box; border: 2px dashed ${valid ? '#f4d27a' : '#e5685d'}; border-radius: 8px; background: rgba(244,210,122,0.08); pointer-events: none; z-index: 3`,
+        zoneCss: `position: absolute; left: ${g.xs[i]}px; top: ${g.top}px; width: ${g.cw}px; height: ${g.ch + g.fan * g.piles[id]}px; box-sizing: border-box; border: 2px dashed ${valid ? '#f4d27a' : '#e5685d'}; border-radius: 8px; background: rgba(244,210,122,0.08); pointer-events: none; z-index: 3`,
       };
     });
-
     const cards = [];
     Object.keys(piles).forEach((id, i) => piles[id].forEach(([rank, suit], k) => {
       const ink = RED[suit] ? '#b3261e' : '#1d1f1e';
       const ringed = s.phase === 'dragging' && s.hit === id && k === piles[id].length - 1;
       cards.push({
-        name: rank + ' of ' + { h: 'hearts', s: 'spades', d: 'diamonds', c: 'clubs' }[suit], rank, ink, d: SUIT[suit], pip,
+        name: rank + ' of ' + { h: 'hearts', s: 'spades', d: 'diamonds', c: 'clubs' }[suit], rank, ink, d: SUIT[suit], pip, cornerCss,
         css: cardBase(g.xs[i], g.top + g.fan * k) + (ringed ? (id === 'b' ? ', 0 0 0 3px #f4d27a' : ', 0 0 0 3px #e5685d') : '') + `; color: ${ink}; z-index: ${k + 1}`,
-        cornerCss,
       });
     }));
 
-    // the moving 7 of hearts
+    // The moving 7 of hearts: tilt from momentum while dragging, a spring on the drop.
     const home = this.homeXY(g, s.home);
     const dragging = s.phase === 'dragging';
-    const slow = s.slow ? 5 : 1;
-    const ms = s.reduce ? 0 : this.val('glide.ms') * slow;
-    const ease = { 'ease-out': 'ease-out', overshoot: 'cubic-bezier(0.2, 1.5, 0.4, 1)', linear: 'linear' }[this.val('glide.easing')];
-    const lift = dragging && !s.reduce ? `translateY(${-this.val('lift.y')}px) rotate(${this.val('lift.tilt')}deg) scale(${this.val('lift.scale')})` : 'none';
+    const dropMs = s.reduce ? 0 : this.val('drop.ms') * slow;
+    const dropEase = this.springEase(s.reduce ? 0 : this.val('drop.overshoot'));
+    const tilt = s.reduce ? 0 : s.tilt;
+    const lift = dragging && !s.reduce ? `translateY(${-this.val('lift.y')}px) rotate(${tilt.toFixed(2)}deg) scale(${this.val('lift.scale')})` : 'none';
     const shadow = dragging ? '0 0 0 1px #d6ccb6 inset, 0 10px 22px rgba(0,0,0,0.38)' : '0 0 0 1px #d6ccb6 inset, 0 1px 2px rgba(0,0,0,0.28)';
-    const big = Math.round(g.cw * 0.5);
+    const origin = s.press ? `${Math.round(s.press.ox)}px ${Math.round(s.press.oy)}px` : '50% 50%';
     const mover = {
-      name: '7 of hearts, draggable', rank: '7', d: SUIT.h, pip, big, cornerCss,
-      css: `position: absolute; left: ${home.x + s.dx}px; top: ${home.y + s.dy}px; width: ${g.cw}px; height: ${g.ch}px; box-sizing: border-box; padding: 0; border: 0; border-radius: ${Math.round(g.cw * 0.083)}px; background: #fbf7ec; color: #b3261e; box-shadow: ${shadow}${s.selected ? ', 0 0 0 3px #d4ad55' : ''}; transform: ${lift}; transition: ${dragging || s.phase === 'pressed' ? `transform ${80 * slow}ms ease-out` : `left ${ms}ms ${ease}, top ${ms}ms ${ease}, transform ${ms}ms ${ease}, box-shadow ${ms}ms ${ease}`}; z-index: 10; cursor: ${dragging ? 'grabbing' : 'grab'}; touch-action: none`,
+      name: '7 of hearts, draggable', rank: '7', d: SUIT.h, pip, big: Math.round(g.cw * 0.5), cornerCss,
+      css: `position: absolute; left: ${home.x + s.dx}px; top: ${home.y + s.dy}px; width: ${g.cw}px; height: ${g.ch}px; box-sizing: border-box; padding: 0; border: 0; border-radius: ${radius}px; background: #fbf7ec; color: #b3261e; box-shadow: ${shadow}${s.selected ? ', 0 0 0 3px #d4ad55' : ''}; transform: ${lift}; transform-origin: ${origin}; transition: ${dragging || s.phase === 'pressed' ? `transform ${60 * slow}ms linear` : `left ${dropMs}ms ${dropEase}, top ${dropMs}ms ${dropEase}, transform ${dropMs}ms ${dropEase}, box-shadow ${dropMs}ms ease-out`}; z-index: 10; cursor: ${dragging ? 'grabbing' : 'grab'}; touch-action: none`,
       bigCss: `position: absolute; inset: ${Math.round(g.cw * 0.4)}px 0 ${Math.round(g.cw * 0.2)}px; display: flex; align-items: center; justify-content: center`,
     };
 
@@ -281,25 +345,34 @@ class Component extends DCLogic {
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       const r = e.currentTarget.getBoundingClientRect();
       const ox = e.clientX - r.left, oy = e.clientY - r.top;
-      this.setState({ press: { x: e.clientX, y: e.clientY, id: e.pointerId, ox, oy, sx: home.x + ox, sy: home.y + oy }, phase: 'pressed', dx: 0, dy: 0, dist: 0, hit: null, overlap: 0, pointer: e.pointerType || 'mouse' });
+      this.vx = 0; this.lastX = e.clientX; this.lastT = performance.now();
+      this.setState({ press: { active: true, x: e.clientX, y: e.clientY, id: e.pointerId, ox, oy, sx: home.x + ox, sy: home.y + oy }, phase: 'pressed', dx: 0, dy: 0, dist: 0, hit: null, overlap: 0, tilt: this.val('lift.tilt'), speed: 0, pointer: e.pointerType || 'mouse' });
     };
     const move = (e) => {
       const p = this.state.press;
-      if (!p || e.pointerId !== p.id) return;
+      if (!p || !p.active || e.pointerId !== p.id) return;
+      const now = performance.now(), dt = Math.max(1, now - this.lastT);
+      this.vx = this.vx * 0.6 + ((e.clientX - this.lastX) / dt) * 0.4;
+      this.lastX = e.clientX; this.lastT = now;
       const dx = e.clientX - p.x, dy = e.clientY - p.y, dist = Math.hypot(dx, dy);
       if (this.state.phase === 'pressed' && dist < this.val('drag.threshold')) { this.setState({ dist }); return; }
       const h = this.hitTest(g, home.x + dx, home.y + dy, home.x + p.ox + dx, home.y + p.oy + dy);
+      const starting = this.state.phase !== 'dragging';
       this.setState({ phase: 'dragging', dx, dy, dist, hit: h.id, overlap: h.overlap, selected: false });
+      if (starting && !this.raf) this.raf = requestAnimationFrame(() => this.tick());
     };
     const up = (e) => {
       const st = this.state, p = st.press;
-      if (!p || e.pointerId !== p.id) return;
+      if (!p || !p.active || e.pointerId !== p.id) return;
+      cancelAnimationFrame(this.raf); this.raf = 0;
+      // Keep the grab point as the transform origin so the card un-tilts around the finger.
+      const released = { ...p, active: false };
       if (st.phase === 'dragging') {
         let next = { home: st.home, result: 'No pile under it: back it goes' };
         if (st.hit === 'b') next = { home: 'b', result: 'Moved to column 2' };
         else if (st.hit === 'c') next = { home: st.home, result: 'Can’t move: 7♥ doesn’t go on 9♦' };
         else if (st.hit === 'a') next = { home: 'a', result: 'Moved to column 1' };
-        this.setState({ ...next, press: null, phase: 'idle', dx: 0, dy: 0 });
+        this.setState({ ...next, press: released, phase: 'idle', dx: 0, dy: 0 });
       } else {
         const now = performance.now(), gapMs = Math.round(now - st.lastUp);
         const isDouble = gapMs < this.val('tap.doubleMs');
@@ -307,20 +380,51 @@ class Component extends DCLogic {
           result: isDouble ? `Double-tap (${gapMs} ms): sends home` : st.lastUp ? `Tap (${gapMs} ms since last): select` : 'Tap: select' });
       }
     };
-    const cancel = () => this.setState({ press: null, phase: 'idle', dx: 0, dy: 0, result: 'Pointer cancelled: back home' });
+    const cancel = () => { cancelAnimationFrame(this.raf); this.raf = 0; this.setState({ press: s.press ? { ...s.press, active: false } : null, phase: 'idle', dx: 0, dy: 0, result: 'Pointer cancelled: back home' }); };
+
+    // Auto-play strip: four cards go home one after another.
+    const aw = 56, ah = 78, afan = 20;
+    const fx = (i) => 240 + i * (aw + 10);
+    const autoSlots = [
+      { css: `position: absolute; left: 24px; top: 24px; width: ${aw}px; height: ${ah}px; border-radius: 5px; background: #17462f; box-shadow: 0 0 0 1px #8fb9a3 inset`, isHome: false, d: '' },
+      { css: `position: absolute; left: ${24 + aw + 14}px; top: 24px; width: ${aw}px; height: ${ah}px; border-radius: 5px; background: #17462f; box-shadow: 0 0 0 1px #8fb9a3 inset`, isHome: false, d: '' },
+      ...['s', 'h', 'd', 'c'].map((su, i) => ({ css: `position: absolute; left: ${fx(i)}px; top: 24px; width: ${aw}px; height: ${ah}px; border-radius: 5px; background: #17462f; box-shadow: 0 0 0 1px #8fb9a3 inset; display: flex; align-items: center; justify-content: center`, isHome: true, d: SUIT[su] })),
+    ];
+    const AUTO = [
+      { rank: '2', su: 'h', col: 0, k: 0, found: 1, order: 2 },
+      { rank: 'A', su: 'c', col: 0, k: 1, found: 3, order: 0 },
+      { rank: '2', su: 'c', col: 1, k: 0, found: 3, order: 3 },
+      { rank: 'A', su: 'h', col: 1, k: 1, found: 1, order: 1 },
+    ];
+    const ams = s.reduce ? 0 : this.val('auto.ms') * slow, astag = s.reduce ? 0 : this.val('auto.stagger') * slow, aease = this.autoEase(this.val('auto.easing'));
+    const autoCards = AUTO.map((c) => {
+      const x = s.autoPlayed ? fx(c.found) : 24 + c.col * (aw + 14), y = s.autoPlayed ? 24 : 24 + c.k * afan;
+      const ink = RED[c.su] ? '#b3261e' : '#1d1f1e';
+      return {
+        name: c.rank + ' of ' + { h: 'hearts', c: 'clubs' }[c.su], rank: c.rank, ink, d: SUIT[c.su],
+        cornerCss: 'position: absolute; left: 5px; right: 4px; top: 4px; display: flex; justify-content: space-between; align-items: center; font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 15px; line-height: 15px',
+        css: `position: absolute; left: ${x}px; top: ${y}px; width: ${aw}px; height: ${ah}px; box-sizing: border-box; border-radius: 5px; background: #fbf7ec; color: ${ink}; box-shadow: 0 0 0 1px #d6ccb6 inset, 0 1px 2px rgba(0,0,0,0.28); z-index: ${s.autoPlayed ? 10 + c.order : c.k + 1}; transition: ${s.autoPlayed ? `left ${ams}ms ${aease} ${c.order * astag}ms, top ${ams}ms ${aease} ${c.order * astag}ms` : 'none'}`,
+      };
+    });
+    const total = this.val('auto.ms') + 3 * this.val('auto.stagger');
+
+    const presetName = (() => {
+      const v = s.v, P = this.proposed();
+      const same = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
+      return same(v, {}) ? 'today' : same(v, P) ? 'proposed' : null;
+    })();
 
     const groups = this.defs().map((grp) => ({
-      title: grp.title, id: grp.id || 'g-' + grp.title.toLowerCase(),
+      title: grp.title, id: grp.id || 'g-' + grp.title.split(' ')[0].toLowerCase(), note: grp.note || '', hasNote: !!grp.note,
       items: grp.items.map((it) => {
         const value = this.val(it.key), changed = it.key in s.v && s.v[it.key] !== it.def;
         const fmt = (x) => (it.step && it.step < 1 ? Number(x).toFixed(it.step < 0.1 ? 2 : 1) : x) + (it.unit || '');
         const optLabel = (x) => (it.options ? (it.options.find((o) => o[0] === x) || [x, x])[1] : fmt(x));
         return {
           ...it, value, changed, isNew: !!it.isNew, isRange: !it.options, isChoice: !!it.options,
-          id: 'k-' + it.key.replace('.', '-'),
-          shown: optLabel(value),
+          id: 'k-' + it.key.replace('.', '-'), shown: optLabel(value),
           valueCss: changed ? 'color: #1f5b43; background: #e7efe9; padding: 0 6px; border-radius: 4px' : 'color: #1d1f1e',
-          defLabel: 'default ' + optLabel(it.def),
+          defLabel: 'today ' + optLabel(it.def),
           set: (e) => this.setVal(it.key, Number(e.target.value)),
           reset: () => this.clearVal(it.key),
           options: (it.options || []).map(([id, label]) => ({
@@ -331,20 +435,27 @@ class Component extends DCLogic {
         };
       }),
     }));
-
     const ov = {};
     this.defs().forEach((grp) => grp.items.forEach((it) => { if (it.key in s.v && s.v[it.key] !== it.def) ov[it.key] = s.v[it.key]; }));
     const n = Object.keys(ov).length;
 
     return {
-      cols, cards, mover, down, move, up, cancel, groups,
-      showRing: s.showRing && !!s.press, ringCss,
+      cols, cards, mover, down, move, up, cancel, groups, autoSlots, autoCards,
+      showRing: s.showRing && !!s.press && s.phase === 'pressed', ringCss,
       readPointer: `${s.pointer} · ${s.phase}`,
-      readDist: `moved ${s.dist.toFixed(1)} / ${thr} px`,
+      readTilt: `tilt ${(s.reduce ? 0 : s.tilt).toFixed(1)}° · ${Math.abs(s.speed).toFixed(2)} px/ms`,
       readHit: s.phase === 'dragging' ? (s.hit ? `→ column ${{ a: 1, b: 2, c: 3 }[s.hit]}${s.overlap != null ? ' · ' + Math.round(s.overlap * 100) + '% overlap' : ''}` : '→ no pile') : 'target —',
       result: s.result,
-      resetCard: () => this.setState({ home: 'a', result: 'Ready', selected: false }),
-      resetAll: () => this.setState({ v: {}, result: 'Defaults restored' }),
+      resetCard: () => this.setState({ home: 'a', result: 'Ready', selected: false, press: null }),
+      resetAll: () => this.setState({ v: {}, result: 'Today’s feel restored' }),
+      presets: [['today', 'Today'], ['proposed', 'Proposed']].map(([id, label]) => ({
+        label, on: presetName === id,
+        css: presetName === id ? 'background: #ffffff; color: #1d1f1e; box-shadow: 0 1px 2px rgba(29,31,30,0.16)' : 'background: transparent; color: #5b605c',
+        pick: () => this.setState({ v: id === 'today' ? {} : { ...this.proposed() } }),
+      })),
+      autoLabel: s.autoPlayed ? 'Deal again' : 'Auto-play',
+      toggleAuto: () => this.setState({ autoPlayed: !s.autoPlayed }),
+      autoSummary: `4 cards home in ${total} ms · ${this.val('auto.stagger') ? this.val('auto.stagger') + ' ms apart' : 'all at once'}`,
       overrideLabel: n ? `${n} override${n === 1 ? '' : 's'} · ${s.apply ? 'on in my games too' : 'sandbox only'}` : 'No overrides',
       exportJson: JSON.stringify({ app: 'parlor', lab: 1, overrides: ov }, null, 2),
       showZones: s.showZones, showRingPref: s.showRing, reduceMotion: s.reduce, slowMo: s.slow, applyToGames: s.apply,
