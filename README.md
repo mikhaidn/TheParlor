@@ -33,6 +33,34 @@ No build step or dependencies are needed to *run* it: it's plain HTML, CSS and E
 
 To try install/offline on a phone you need HTTPS, so use the Pages URL (or a tunnel).
 
+## Tests
+
+```sh
+node tools/test.mjs              # only what your changes touch (vs origin/main), see below
+node tools/test.mjs --all        # everything (~75 s; the browser part is ~70 s)
+node tools/test.mjs --dry-run    # print the plan and why, run nothing
+```
+
+| Suite | What it checks | Time |
+| --- | --- | --- |
+| `node tests/copy.test.mjs` | every word comes from `site/copy/en.json` | <0.1 s |
+| `node tests/fixtures.test.mjs` | the stored solutions are complete and still win with today's engine | 0.1 s |
+| `node tests/replay-code.test.mjs` | replay codes round-trip real Daily solves with undos and restarts | 0.2 s |
+| `python3 tests/e2e.py [play] [pwa] [calendar] [replays]` | Playwright in Chrome: plays full games through the UI, offline, share card, Stats calendar, replays | ~70 s |
+
+The e2e test needs Python Playwright (`pip install playwright && playwright install chromium`, or `CHROME=/path/to/chrome` for an installed Chrome). `tools/test.mjs` starts a static server on a free port for it; to run it by hand, serve the repo root (`python3 -m http.server 8765`) and set `BASE=http://localhost:8765/site/` if you use another port. With no names it runs all four functions. Screenshots go to `OUT` (default `/tmp`).
+
+**Only what's relevant.** `node tools/test.mjs` lists the files changed against `origin/main` (commits on your branch plus staged, unstaged and untracked files; `--base <ref>` for another base, or pass file paths to ask about them) and runs the suites the `MAP` table at the top of `tools/test.mjs` names for them. The first matching rule decides for each file; a file no rule matches runs everything. Core files (`engine.js`, `table.js`, `daily.js`, `strings.js`, `store.js`, `boot.js`, `site/content/`, `site/parlor/`, `tools/test.mjs`) run everything; `site/copy/**` runs the copy test and every e2e function (e2e finds buttons by their words); `replay-code.js` runs the replay-code test and the e2e functions that win games; docs, `design/` specs and `.github/` run nothing. Any e2e run also runs the fixtures check first.
+
+**No solver at test time.** Every deal the tests play has a stored solution in `tests/fixtures/solutions.json`, and e2e pins "today" to **2026-11-30, 3 pm America/Chicago (Daily #6)** in every browser context (the calendar test pins its own Jan 21 2027), so the date never changes what's played. Card animations run 10× faster in e2e (`PARLOR_ANIM_RATE=1` for real speed); every move still waits until nothing is moving.
+
+- Add a deal a test needs: add it to `NEEDED` in `tests/fixtures.mjs`, run `node tools/make-fixtures.mjs`, commit the JSON.
+- Move the pinned date: change `E2E_DATE` in `tests/fixtures.mjs`, run `node tools/make-fixtures.mjs`, commit. Lines that name the Daily number in e2e output change with it.
+- Changed the rules engine and `tests/fixtures.test.mjs` says a solution no longer wins: `node tools/make-fixtures.mjs` re-solves those (`--force` re-solves all). Daily #6 takes about a minute to solve; the rest take seconds.
+- Real Dailies: `node tools/test.mjs --daily-check [--days 2]` solves today's Daily and the next ones with the solver and plays today's real Daily end to end (e2e `play` + `replays`). It's slow and not part of the regular run; use it before launch or when the solver or deal mapping changes.
+
+No CI workflow runs the tests (`.github/workflows/pages.yml` only builds and deploys).
+
 ## Editing the text
 
 Every word the app shows lives in **[`site/copy/en.json`](site/copy/en.json)**, grouped by screen (`launcher`, `daily`, `calendar`, `replay`, `share`, …). `node tests/copy.test.mjs` fails if any text is added anywhere else.
@@ -85,15 +113,21 @@ site/                     ← deployed as-is
 design/                   the design specs this implements (see design/README.md)
 tools/
   build.mjs               tokens.css + sw.js cache list + version.json
-  solver.js               best-first FreeCell solver (tests; checking daily deals are solvable); tableSolution() = moves as a player makes them
+  solver.js               best-first FreeCell solver (fixtures, daily check); tableSolution() = moves as a player makes them
+  make-fixtures.mjs       writes tests/fixtures/solutions.json (stored solutions for every deal the tests play)
+  daily-check.mjs         optional: solve the real upcoming Dailies, play today's real Daily end to end
+  test.mjs                test runner: picks suites from changed files (see Tests)
 tests/copy.test.mjs       every word comes from en.json (JS, HTML, design-system text)
 tests/replay-code.test.mjs  replay codes round-trip real Daily solves with undos and restarts
+tests/fixtures.mjs        the deals tests need (NEEDED), the pinned e2e date, and the fixture loader
+tests/fixtures.test.mjs   every stored solution is there and still wins
+tests/fixtures/solutions.json  generated; don't edit by hand
 tests/e2e.py              Playwright: plays full games through the UI, checks offline + share card, shares and opens a replay
 ```
 
 ## Notes and next steps
 
-- **Deal 11982** is the one unsolvable deal in 1–32000. Random deals and the daily skip it. Tooling could also run `tools/solver.js` over upcoming daily deals before they go live.
+- **Deal 11982** is the one unsolvable deal in 1–32000. Random deals and the daily skip it. `node tools/test.mjs --daily-check --days N` runs the solver over upcoming daily deals before they go live.
 - **Daily ranking** ("faster than 68% of players"), **launch metrics** and **tips** need a backend. Events are already named and shaped per the Metrics design in `js/analytics.js`. Set `ENDPOINT` there, and `TIP_URL` in `js/daily-page.js`, when ready.
 - Only the **free** packs (Parchment deck, Baker's Game) are registered. Paid and earned packs need an ownership check first (see `design/system/content-model.md`).
 - **Next games**: Klondike and Spider need the two vocabulary additions named in the content model (`stock.draw`, `complete`).

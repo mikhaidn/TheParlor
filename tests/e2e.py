@@ -1,8 +1,17 @@
 """End-to-end check in a real browser (Playwright).
 
+  node tools/test.mjs --e2e            # easiest: starts a server on a free port and runs this
+  # or by hand:
   python3 -m http.server 8765 &        # from the repo root
   pip install playwright && playwright install chromium
   python3 tests/e2e.py                 # BASE defaults to http://localhost:8765/site/
+  python3 tests/e2e.py replays pwa     # only some of play / pwa / calendar / replays
+
+No solver runs here: every deal played comes from tests/fixtures/solutions.json
+(node tools/make-fixtures.mjs). "Today" is pinned (tests/fixtures.mjs → E2E_DATE, America/Chicago)
+so today's Daily is the same deal on every run; PARLOR_E2E_DATE=YYYY-MM-DD overrides it (the
+deal must be in the fixtures file, or point PARLOR_FIXTURES at one that has it). Card animations
+run PARLOR_ANIM_RATE (default 10) times faster; every move still waits until nothing is moving.
 
 Plays a full FreeCell deal and today's Daily through the UI (taps, drags, undo,
 reload-resume), checks offline play through the service worker and the share card,
@@ -10,16 +19,61 @@ then fakes the date to Jan 21 2027 to test the Stats calendar and a late solve, 
 shares a replay: restart + undo while solving, the replay link and QR, opening it as someone
 who hasn't solved (gate, confirm, viewer, play from here), solving after watching, a bad link.
 """
-import asyncio, base64, datetime, json, os
+import asyncio, base64, datetime, json, os, sys, time
+from zoneinfo import ZoneInfo
 from playwright.async_api import async_playwright
 BASE = os.environ.get('BASE', 'http://localhost:8765/site/')
 CHROME = os.environ.get('CHROME')  # optional path to a Chrome binary
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(globals().get('__file__', 'tests/e2e.py'))))
+FIX_PATH = os.environ.get('PARLOR_FIXTURES') or os.path.join(ROOT, 'tests', 'fixtures', 'solutions.json')
+REGENERATE = 'node tools/make-fixtures.mjs'
+try:
+    FIX = json.load(open(FIX_PATH))
+except OSError as e:
+    sys.exit(f"Can't read {FIX_PATH} ({e.strerror}). Run: {REGENERATE}")
+TZ = FIX['e2eTimezone']
+E2E_DATE = os.environ.get('PARLOR_E2E_DATE') or FIX['e2eDate']
+
+def solution(deal, rules='parlor.rules.freecell'):
+    s = FIX['solutions'].get(f'{rules}:{deal}')
+    if not s or not s.get('moves'):
+        sys.exit(f'No stored solution for {rules}:{deal} in {FIX_PATH}. Add the deal to NEEDED in tests/fixtures.mjs if it is new, then run: {REGENERATE}')
+    return s['moves']
 
 async def get_solution(pg, deal):
-    return await pg.evaluate("""async (deal) => {
-      const { tableSolution } = await import('/tools/solver.js');
-      return tableSolution(window.Parlor, deal, { limit: 400000 });
-    }""", deal)
+    return solution(deal)
+
+# Pin "today": Date (only Date; timers, animations and performance.now run as normal) reads as
+# E2E_DATE + E2E time in America/Chicago, and moves on in real time from there.
+PIN_JS = """(() => {
+  const R = Date, off = %d;
+  function D(...a) { return new.target ? (a.length ? new R(...a) : new R(R.now() + off)) : new R(R.now() + off).toString(); }
+  D.prototype = R.prototype; D.now = () => R.now() + off; D.parse = R.parse; D.UTC = R.UTC;
+  globalThis.Date = D;
+})();"""
+
+async def new_ctx(b, viewport):
+    ctx = await b.new_context(viewport=viewport, timezone_id=TZ)
+    pinned = datetime.datetime.fromisoformat(f"{E2E_DATE}T{FIX['e2eTime']}").replace(tzinfo=ZoneInfo(TZ))
+    await ctx.add_init_script(PIN_JS % int(pinned.timestamp() * 1000 - time.time() * 1000))
+    return ctx
+
+# Card glides run this many times faster (Chrome DevTools Animation.setPlaybackRate, kept across
+# navigations). Every move still waits for settled(), so the same code runs and the same checks hold;
+# only the waiting is shorter. Timers (the clock, replay playback, the win delay) are untouched.
+# PARLOR_ANIM_RATE=1 plays at real speed.
+ANIM_RATE = float(os.environ.get('PARLOR_ANIM_RATE', '10'))
+
+async def new_page(ctx):
+    pg = await ctx.new_page()
+    if ANIM_RATE != 1:
+        cdp = await ctx.new_cdp_session(pg)
+        await cdp.send('Animation.enable')
+        await cdp.send('Animation.setPlaybackRate', {'playbackRate': ANIM_RATE})
+    return pg
+
+async def board(pg):
+    await pg.locator('.pl-board .pl-card').first.wait_for()
 
 async def card_el(pg, pid, index):
     pile = pg.locator(f'[data-pile="{pid}"]')
@@ -50,38 +104,39 @@ async def drag_move(pg, m):
 async def play():
     async with async_playwright() as p:
         b = (await p.chromium.launch(executable_path=CHROME)) if CHROME else (await p.chromium.launch())
-        ctx = await b.new_context(viewport={'width':1280,'height':900})
-        pg = await ctx.new_page()
+        ctx = await new_ctx(b, {'width':1280,'height':900})
+        pg = await new_page(ctx)
         errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
 
         # ---- FreeCell deal 1: taps for most moves, drag for some, undo once, reload mid-game ----
-        await pg.goto(BASE+'freecell/?deal=1'); await pg.wait_for_timeout(400)
+        await pg.goto(BASE+'freecell/?deal=1'); await board(pg)
         sol = await get_solution(pg, 1)
         print('deal 1 user moves', len(sol))
         for i, m in enumerate(sol):
             if i == 10:
-                await pg.reload(); await pg.wait_for_timeout(500)
+                await pg.reload(); await board(pg)
                 saved = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.game.freecell'))")
                 print('resumed with', len(saved['moves']), 'moves, deal', saved['deal'])
             if i == 12:
                 # undo then redo the same move
-                await tap_move(pg, m); await pg.wait_for_timeout(250)
-                await pg.get_by_role('button', name='Undo').click(); await pg.wait_for_timeout(250)
+                await tap_move(pg, m)
+                await pg.get_by_role('button', name='Undo').click()
+            # No sleep between moves: every move starts with settled() (nothing animating).
             if i % 3 == 1: await drag_move(pg, m)
             else: await tap_move(pg, m)
-            await pg.wait_for_timeout(230)
-        await pg.wait_for_timeout(800)
+        await pg.locator('.pl-win').wait_for(timeout=10000)
         win = await pg.locator('.pl-win').count()
         print('win dialog shown:', win == 1, await pg.locator('.pl-win-line').text_content() if win else '')
         await pg.screenshot(path=os.path.join(os.environ.get('OUT', '/tmp'), 'shot-win.png'))
         stats = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.stats.freecell'))")
         print('stats', stats)
+        assert win == 1 and stats['won'] == 1
 
         # ---- Daily ----
-        await pg.goto(BASE+'daily/'); await pg.wait_for_timeout(400)
-        await pg.get_by_text('Play today’s deal').click(); await pg.wait_for_timeout(400)
+        await pg.goto(BASE+'daily/')
+        await pg.get_by_text('Play today’s deal').click(); await board(pg)
         deal = await pg.evaluate("import(new URL('../js/daily.js', document.baseURI).href).then(m => m.dealFor(m.dailyNumber()))")
         sol = await get_solution(pg, deal)
         print('daily deal', deal, 'user moves', len(sol))
@@ -91,28 +146,29 @@ async def play():
         for i, m in enumerate(sol):
             if i % 4 == 2: await drag_move(pg, m)
             else: await tap_move(pg, m)
-            await pg.wait_for_timeout(200)
-        await pg.wait_for_timeout(1200)
+        await pg.wait_for_url('**#solved', timeout=10000)
         print('url after win', pg.url)
         await pg.screenshot(path=os.path.join(os.environ.get('OUT', '/tmp'), 'shot-solved.png'), full_page=True)
         rec = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.v1'))")
         print('daily record', json.dumps(rec)[:300])
-        await pg.goto(BASE+'daily/'); await pg.wait_for_timeout(400)
+        await pg.goto(BASE+'daily/'); await pg.locator('.pd-hero').wait_for()
         await pg.screenshot(path=os.path.join(os.environ.get('OUT', '/tmp'), 'shot-today-done.png'), full_page=True)
         ev = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.events.v1')).map(e=>e.name)")
         print('events', ev)
         print('errors', errs)
+        assert 'deal_solve' in ev and not errs
         await b.close()
 
 async def pwa():
     async with async_playwright() as p:
         b = (await p.chromium.launch(executable_path=CHROME)) if CHROME else (await p.chromium.launch())
-        ctx = await b.new_context(viewport={'width':390,'height':844})
-        pg = await ctx.new_page()
+        ctx = await new_ctx(b, {'width':390,'height':844})
+        pg = await new_page(ctx)
         errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE); 
         await pg.evaluate("navigator.serviceWorker.ready.then(()=>1)")
-        await pg.wait_for_timeout(1500)
+        # The worker pre-caches everything before it activates, then claims the page.
+        await pg.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
         print('sw controller', await pg.evaluate("!!navigator.serviceWorker.controller"))
         keys = await pg.evaluate("caches.keys().then(async ks => { const c = await caches.open(ks[0]); return [ks, (await c.keys()).length]; })")
         print('caches', keys)
@@ -120,11 +176,12 @@ async def pwa():
         print('manifest', man)
         await ctx.set_offline(True)
         for path in ['', 'freecell/?deal=617', 'daily/', 'daily/?ref=share']:
-            await pg.goto(BASE+path); await pg.wait_for_timeout(600)
+            await pg.goto(BASE+path); await pg.locator('.pl-card, .pl-tile').first.wait_for()
             n = await pg.locator('.pl-card, .pl-tile').count()
             print('offline', path or '/', 'cards/tiles:', n)
+            assert n > 0
         await ctx.set_offline(False)
-        await pg.goto(BASE); await pg.wait_for_timeout(300)
+        await pg.goto(BASE)
         # share card image
         data = await pg.evaluate("""async () => {
           const { drawShareCard } = await import(new URL('js/share.js', location.href).href);
@@ -136,7 +193,10 @@ async def pwa():
         text = await pg.evaluate("""import(new URL('js/daily.js', location.href).href).then(m => m.shareText(1, {time:221000, moves:92, grid:{spades:[0,0,0,1,1,1,2,2,3,3,3,3,3],hearts:[0,0,1,1,1,2,2,2,2,3,3,3,3],diamonds:[0,1,1,1,2,2,2,3,3,3,3,3,3],clubs:[0,0,0,0,1,1,2,2,2,3,3,3,3]}}, 'https://mikhaidn.github.io/TheParlor/daily/?ref=share'))""")
         print(text)
         print('errors', errs)
+        assert not errs
         await b.close()
+
+COPY = json.load(open(os.path.join(ROOT, 'site', 'copy', 'en.json')))
 
 CAL_SEED = """import('../js/daily.js').then(m => {
   const g={spades:[0,0,0,1,1,1,2,2,3,3,3,3,3],hearts:[0,0,1,1,1,2,2,2,2,3,3,3,3],diamonds:[0,1,1,1,2,2,2,3,3,3,3,3,3],clubs:[0,0,0,0,1,1,2,2,2,3,3,3,3]};
@@ -154,11 +214,11 @@ async def calendar():
     async with async_playwright() as p:
         b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
         ctx = await b.new_context(viewport={'width':390,'height':844}, timezone_id='America/Chicago')
-        pg = await ctx.new_page(); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
+        pg = await new_page(ctx); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
         await pg.clock.set_fixed_time(datetime.datetime(2027,1,21,15,0,0, tzinfo=datetime.timezone(datetime.timedelta(hours=-6))))
-        await pg.goto(BASE+'daily/'); await pg.evaluate(CAL_SEED); await pg.reload(); await pg.wait_for_timeout(500)
+        await pg.goto(BASE+'daily/'); await pg.evaluate(CAL_SEED); await pg.reload(); await pg.locator('.pd-hero').wait_for()
         await pg.screenshot(path=os.environ.get('OUT', '/tmp') + '/shot-today-jan.png', full_page=True)
-        await pg.get_by_role('link', name='Stats').click(); await pg.wait_for_timeout(400)
+        await pg.get_by_role('link', name='Stats').click(); await pg.locator('.pd-stats-4').wait_for()
         print('stats', await pg.locator('.pd-stats-4 .pd-stat-value').all_text_contents())
         await pg.screenshot(path=os.environ.get('OUT', '/tmp') + '/shot-cal.png', full_page=True)
         await pg.get_by_role('button', name='Previous month').click(); await pg.wait_for_timeout(150)
@@ -170,37 +230,40 @@ async def calendar():
         # select Jan 13 (missed) and play it
         await pg.locator('.pd-cal-day', has_text='13').first.click(); await pg.wait_for_timeout(150)
         print('detail', await pg.locator('.pd-detail-chip').text_content(), '|', await pg.locator('.pd-detail-note').text_content())
-        await pg.get_by_role('link', name='Play this deal').click(); await pg.wait_for_timeout(500)
+        await pg.get_by_role('link', name='Play this deal').click(); await board(pg)
         print('bar', await pg.locator('.pl-bar-deal').text_content(), pg.url)
-        sol = await pg.evaluate("""async () => { const { tableSolution } = await import('/tools/solver.js'); const { dealFor } = await import('../js/daily.js'); return tableSolution(window.Parlor, dealFor(50), { limit: 400000 }); }""")
+        sol = solution(await pg.evaluate("import('../js/daily.js').then(m => m.dealFor(50))"))
         for m in sol:
+            await settled(pg)
             await (await card_el_cal(pg, m['from'], m['index'])).click(position={'x':8,'y':6})
             await pg.locator(f'[data-pile="{m["to"]}"]').click(position={'x':8,'y':6})
-            await pg.wait_for_timeout(120)
-        await pg.wait_for_timeout(1200)
+        await pg.wait_for_url('**#day=50', timeout=10000)
         print('after win', pg.url, '|', await pg.locator('.pd-best').text_content())
         rec = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.v1')).results[50]")
         print('late flag', rec['late'])
+        assert rec['late'] is True
         await pg.screenshot(path=os.environ.get('OUT', '/tmp') + '/shot-late-result.png', full_page=True)
-        await pg.locator('.pd-x').click(); await pg.wait_for_timeout(300)
-        print('back at', pg.url, 'stats', await pg.locator('.pd-stats-4 .pd-stat-value').all_text_contents(), 'chip', await pg.locator('.pd-detail-chip').text_content())
+        await pg.locator('.pd-x').click(); await pg.wait_for_url('**#stats=50'); await pg.locator('.pd-detail-chip').wait_for()
+        chip = await pg.locator('.pd-detail-chip').text_content()
+        print('back at', pg.url, 'stats', await pg.locator('.pd-stats-4 .pd-stat-value').all_text_contents(), 'chip', chip)
         print('errors', errs)
+        assert chip == COPY['calendar']['chip']['late'] and not errs
         await b.close()
 
 async def replays():
     out = os.environ.get('OUT', '/tmp')
     async with async_playwright() as p:
         b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
-        a = await b.new_context(viewport={'width':390,'height':844}, timezone_id='America/Chicago')
-        pg = await a.new_page(); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
-        await pg.goto(BASE+'daily/#play'); await pg.wait_for_timeout(500)
+        a = await new_ctx(b, {'width':390,'height':844})
+        pg = await new_page(a); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
+        await pg.goto(BASE+'daily/#play'); await board(pg)
         deal = await pg.evaluate("import(new URL('../js/daily.js', document.baseURI).href).then(m => m.dealFor(m.dailyNumber()))")
         sol = await get_solution(pg, deal)
         for i, m in enumerate(sol):
             if i == 6:
                 await pg.get_by_role('button', name='Menu').click(); await pg.wait_for_timeout(200)
                 await pg.screenshot(path=out + '/shot-menu-restart.png')
-                print('menu has all games', await pg.get_by_role('button', name='All games').count())
+                n_all = await pg.get_by_role('button', name='All games').count(); print('menu has all games', n_all); assert n_all == 1
                 await pg.get_by_role('button', name='Restart deal').click(); await pg.wait_for_timeout(300)
                 print('after restart moves', await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.game')).moves.length"), 'toast', await pg.locator('.pa-toast.is-on').text_content())
                 await pg.screenshot(path=out + '/shot-restart-toast.png')
@@ -212,14 +275,14 @@ async def replays():
                 await pg.locator('.pa-toast-action').click(); await pg.wait_for_timeout(300)
                 print('bar restart undone moves', await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.game')).moves.length"))
             if i == 9:
-                await tap_move(pg, sol[i]); await pg.wait_for_timeout(200)
-                await pg.get_by_role('button', name='Undo').click(); await pg.wait_for_timeout(200)
-            await tap_move(pg, m); await pg.wait_for_timeout(150)
-        await pg.wait_for_timeout(1200)
+                await tap_move(pg, sol[i])
+                await pg.get_by_role('button', name='Undo').click()
+            await tap_move(pg, m)
+        await pg.wait_for_url('**#solved', timeout=10000)
         rec = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.daily.v1')).results")
         r = list(rec.values())[0]; code = r['code']
         print('solved', pg.url, 'moves', r['moves'], 'undos', r['undos'], 'code chars', len(code or ''))
-        assert code
+        assert code and pg.url.endswith('#solved')
         print('watch link', await pg.get_by_role('link', name='Watch your replay').count(), 'play again', await pg.get_by_role('link', name='Play again').count())
         await pg.get_by_role('button', name='Share result').click(); await pg.wait_for_timeout(300)
         await pg.get_by_role('switch', name='Add a replay link').click(); await pg.wait_for_timeout(600)
@@ -227,13 +290,15 @@ async def replays():
         await pg.screenshot(path=out + '/shot-share-replay.png')
         await pg.keyboard.press('Escape')
         # own replay opens without the gate
-        await pg.goto(BASE+'daily/#r=' + code); await pg.wait_for_timeout(500)
-        print('own replay viewer', await pg.locator('.pr-viewer').count(), 'gate', await pg.locator('.pr-gate').count())
+        await pg.goto(BASE+'daily/#r=' + code); await pg.locator('.pr-viewer, .pr-gate').first.wait_for()
+        viewer, gate = await pg.locator('.pr-viewer').count(), await pg.locator('.pr-gate').count()
+        print('own replay viewer', viewer, 'gate', gate)
+        assert viewer == 1 and gate == 0
 
         # someone who hasn't solved it
-        bctx = await b.new_context(viewport={'width':390,'height':844}, timezone_id='America/Chicago')
-        q = await bctx.new_page(); q.on('pageerror', lambda e: errs.append(str(e))); q.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
-        await q.goto(BASE+'daily/?ref=replay#r=' + code); await q.wait_for_timeout(600)
+        bctx = await new_ctx(b, {'width':390,'height':844})
+        q = await new_page(bctx); q.on('pageerror', lambda e: errs.append(str(e))); q.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
+        await q.goto(BASE+'daily/?ref=replay#r=' + code); await q.locator('.pr-gate h1').wait_for()
         print('gate', await q.locator('.pr-gate h1').text_content(), '|', await q.locator('.pr-head p').text_content())
         await q.screenshot(path=out + '/shot-replay-gate.png')
         await q.get_by_role('button', name='Watch without solving').click(); await q.wait_for_timeout(300)
@@ -253,42 +318,52 @@ async def replays():
         await q.get_by_role('button', name='Play from here').click(); await q.wait_for_timeout(600)
         print('practice', await q.locator('.pl-bar-deal').text_content(), 'stats', await q.locator('.pl-stat-value').all_text_contents())
         # solve today after watching: counts as Solved, not the streak
+        # Same document as the practice table: give the hash route time to swap boards.
         await q.goto(BASE+'daily/#play'); await q.wait_for_timeout(500)
-        for m in sol: await tap_move(q, m); await q.wait_for_timeout(120)
-        await q.wait_for_timeout(1200)
+        await board(q)
+        for m in sol: await tap_move(q, m)
+        await q.wait_for_url('**#solved', timeout=10000)
         rr = await q.evaluate("JSON.parse(localStorage.getItem('parlor.daily.v1'))")
         print('after watching then solving', q.url, 'watched', list(rr['results'].values())[0]['watched'])
-        await q.goto(BASE+'daily/#stats'); await q.wait_for_timeout(400)
-        print('streak', (await q.locator('.pd-stats-4 .pd-stat-value').all_text_contents())[0], 'chip', await q.locator('.pd-detail-chip').text_content())
+        await q.goto(BASE+'daily/#stats'); await q.locator('.pd-detail-chip').wait_for()
+        streak, chip = (await q.locator('.pd-stats-4 .pd-stat-value').all_text_contents())[0], await q.locator('.pd-detail-chip').text_content()
+        print('streak', streak, 'chip', chip)
+        assert list(rr['results'].values())[0]['watched'] is True and streak == '0' and chip == COPY['calendar']['chip']['watched']
         await q.screenshot(path=out + '/shot-cal-watched.png', full_page=True)
-        await q.goto(BASE+'daily/#r=AQYAAgDGnot-a-real-code'); await q.wait_for_timeout(400)
-        print('bad link', await q.locator('.pr-gate h1').text_content())
+        await q.goto(BASE+'daily/#r=AQYAAgDGnot-a-real-code'); await q.locator('.pr-gate h1').wait_for()
+        bad = await q.locator('.pr-gate h1').text_content()
+        print('bad link', bad)
         print('errors', errs)
+        assert bad == COPY['replay']['broken'] and not errs
         await b.close()
 
 async def nextcards():
     # Settings → Highlight next cards marks the lowest card of each suit not yet home.
     async with async_playwright() as p:
         b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
-        pg = await (await b.new_context(viewport={'width':390,'height':844})).new_page(); errs=[]
+        pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto(BASE+'freecell/?deal=617'); await pg.wait_for_timeout(500)
+        await pg.goto(BASE+'freecell/?deal=617'); await board(pg)
         before = await pg.locator('.pl-card.is-next').count()
-        await pg.get_by_role('button', name='Menu').click(); await pg.wait_for_timeout(200)
-        await pg.get_by_role('button', name='Settings').click(); await pg.wait_for_timeout(300)
-        await pg.get_by_role('switch', name='Highlight next cards').click(); await pg.wait_for_timeout(200)
-        await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+        await pg.get_by_role('button', name='Menu').click()
+        await pg.get_by_role('button', name='Settings').click()
+        await pg.get_by_role('switch', name='Highlight next cards').click()
+        await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
         labels = await pg.locator('.pl-card.is-next').evaluate_all("e => e.map(x => x.getAttribute('aria-label'))")
         print('next cards: before', before, 'after', sorted(labels))
         assert before == 0 and sorted(labels) == ['Ace of clubs', 'Ace of diamonds', 'Ace of hearts', 'Ace of spades']
         print('errors', errs); assert not errs
         await b.close()
 
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards}
+
 async def main():
-    await play()
-    await pwa()
-    await calendar()
-    await replays()
-    await nextcards()
+    names = sys.argv[1:] or list(TESTS)
+    bad = [n for n in names if n not in TESTS]
+    if bad: sys.exit(f'unknown e2e test {bad}; choose from {list(TESTS)}')
+    for n in names:
+        t = time.time()
+        await TESTS[n]()
+        print(f'[e2e] {n} passed in {time.time() - t:.1f}s')
 
 asyncio.run(main())
