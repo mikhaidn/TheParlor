@@ -468,7 +468,7 @@ async def trackpad():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE+'lab/'); await board(pg)
         await pg.get_by_role('tab', name='Flags').click()
-        await pg.get_by_role('radio', name='On', exact=True).click()
+        await pg.locator('.lab-group', has_text='Trackpad mode').get_by_role('radio', name='On', exact=True).click()
         await pg.locator('.pa-trackpad').wait_for()
         await pg.evaluate("scrollTo(0, 0)"); await pg.wait_for_timeout(100)
         await pg.evaluate("document.querySelector('.lab-table').scrollIntoView({ block: 'start' })"); await pg.wait_for_timeout(100)
