@@ -203,7 +203,11 @@
 
   "settingsRows": {
     "nextCards": "Highlight next cards",
-    "nextCardsHelp": "The lowest card of each suit that isn’t home yet."
+    "nextCardsHelp": "The lowest card of each suit that isn’t home yet.",
+    "barPosition": "Game bar",
+    "barPositionHelp": "Bottom keeps Undo and Hint within thumb reach.",
+    "barTop": "Top",
+    "barBottom": "Bottom"
   },
 
   "statsFile": {

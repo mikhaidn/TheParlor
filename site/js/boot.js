@@ -9,11 +9,14 @@ export const P = window.Parlor;
 // Settings rows the app adds to the design system's schema (its panel shows them like its own).
 // Added before settings load so saved values validate. Labels come from copy/en.json in boot().
 const NEXT_CARDS = { key: 'nextCards', label: 'nextCards', type: 'toggle', def: false };
-{
-  const play = P.settings.schema.find((g) => g.id === 'play');
-  if (play && !play.rows.some((r) => r.key === NEXT_CARDS.key)) {
-    const at = play.rows.findIndex((r) => r.key === 'hints');
-    play.rows.splice(at < 0 ? play.rows.length : at + 1, 0, NEXT_CARDS);
+// Game bar at the top or the bottom of the table (like a phone browser's address bar).
+const BAR_POSITION = { key: 'barPosition', label: 'barPosition', type: 'choice', options: [['top', 'top'], ['bottom', 'bottom']], def: 'top' };
+const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['appearance', BAR_POSITION, 'cardSize']];
+for (const [group, row, after] of ADDED_ROWS) {
+  const g = P.settings.schema.find((x) => x.id === group);
+  if (g && !g.rows.some((r) => r.key === row.key)) {
+    const at = g.rows.findIndex((r) => r.key === after);
+    g.rows.splice(at < 0 ? g.rows.length : at + 1, 0, row);
   }
 }
 
@@ -31,19 +34,28 @@ export function getSettings() { return settings; }
 export function setSettings(next) {
   settings = P.settings.validate(next).settings;
   P.settings.save(settings);
-  P.settings.apply(settings);
+  applyAll();
   return settings;
+}
+
+// The design system applies its own settings; the app's extra appearance rows are applied here.
+function applyAll() {
+  P.settings.apply(settings);
+  document.documentElement.setAttribute('data-bar', settings.appearance.barPosition === 'bottom' ? 'bottom' : 'top');
 }
 
 /**
  * @param {string} root relative path from the page to the site root, e.g. './' or '../'
  */
 export async function boot(root) {
-  P.settings.apply(settings);
+  applyAll();
   await loadCopy(root);
   localizeDesignSystem(P);
   NEXT_CARDS.label = t('settingsRows.nextCards');
   NEXT_CARDS.help = t('settingsRows.nextCardsHelp');
+  BAR_POSITION.label = t('settingsRows.barPosition');
+  BAR_POSITION.help = t('settingsRows.barPositionHelp');
+  BAR_POSITION.options = [['top', t('settingsRows.barTop')], ['bottom', t('settingsRows.barBottom')]];
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => P.settings.apply(settings));
 
   await Promise.all(FREE_PACKS.map(async (f) => {
@@ -52,7 +64,7 @@ export async function boot(root) {
       if (res.ok) P.defs.register(await res.json());
     } catch { /* offline before first cache: built-ins still work */ }
   }));
-  P.settings.apply(settings); // again, now that pack decks/tables exist
+  applyAll(); // again, now that pack decks/tables exist
 
   initPWA(root);
   track('page_view', {

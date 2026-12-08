@@ -24,6 +24,9 @@ a { color: inherit; }
 /* Sheets never slide under the notch / Dynamic Island or the home indicator. */
 .pl-scrim { padding: max(var(--space-4), var(--pa-safe-top)) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left)); }
 .pa-game .pl-board { position: relative; }
+/* Setting: Game bar at the bottom. The board stays below the status bar; the bar sits over the home indicator. */
+html[data-bar="bottom"] .pa-game > .pl-fc > .pl-bar { order: 2; margin-top: auto; }
+html[data-bar="bottom"] .pr-board .pl-fc > .pl-bar { order: 2; }
 .pa-game .pl-card { touch-action: none; cursor: grab; }
 .pa-game [data-pile] { outline: none; border-radius: var(--radius-card); }
 .pa-game [data-pile]:focus-visible { box-shadow: 0 0 0 2px var(--felt), 0 0 0 4px var(--focus-felt); }
