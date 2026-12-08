@@ -21,6 +21,7 @@ import { tune, labActive, labState, isLabPage } from './lab.js';
 
 // Drag threshold, double-tap window and drop rule are Parlor Lab tunables (site/js/lab.js).
 
+const PAD_MIN = 160; // the trackpad's smallest height; it grows to fill the free felt
 const LOW_TOP = 0.36; // Table position Low: where the top row of cards starts, as a share of the screen height
 
 let toastEl, toastTimer;
@@ -95,7 +96,16 @@ export function openSettings(onChange) {
   const first = body?.querySelector('.pl-set-group');
   if (first) first.after(themeGroup(onChange)); else body?.appendChild(themeGroup(onChange));
   body?.appendChild(statsGroup(P));
+  addDone(panel, () => close());
   close = P.openSheet(panel);
+}
+
+/** A clear way out at the bottom of a long sheet: "Done" (changes save as they're made). */
+function addDone(sheet, onDone) {
+  const foot = document.createElement('footer');
+  foot.className = 'pl-sheet-foot pa-sheet-done';
+  foot.appendChild(P.Button({ label: t('common.done'), variant: 'primary', onClick: onDone }));
+  sheet.appendChild(foot);
 }
 
 /** Settings → Theme packs: one tap dresses the cards and the felt. */
@@ -159,11 +169,15 @@ export function openRules(game = 'freecell') {
       return d;
     };
     const keys = game === 'spider' ? ['goal', 'build', 'empty', 'stock', 'suits'] : ['goal', 'build', 'empty', 'stock'];
-    close = P.openSheet(P.Sheet({ title: t(`rules.${game}.title`), className: 'pl-rules', children: keys.map(sec), onClose: () => close() }));
+    const sheet = P.Sheet({ title: t(`rules.${game}.title`), className: 'pl-rules', children: keys.map(sec), onClose: () => close() });
+    addDone(sheet, () => close());
+    close = P.openSheet(sheet);
     return;
   }
   // The rules sheet's text is the design system's; strings.js translates it as the sheet opens.
-  close = P.openSheet(P.RulesSheet({ game, onClose: () => close() }));
+  const sheet = P.RulesSheet({ game, onClose: () => close() });
+  addDone(sheet, () => close());
+  close = P.openSheet(sheet);
 }
 
 /**
@@ -375,10 +389,13 @@ export function mountGame(host, o) {
     if (!board) return;
     board.style.marginTop = '';
     if (getSettings().appearance.tablePosition !== 'low') return;
-    // The board stops above whatever sits under it: the trackpad when it's on, else the bar.
-    const below = (pad && pad.isConnected ? pad : null) || host.querySelector('.pl-bar');
+    // The board stops above what sits under it: the bar when it's at the bottom (else the screen's
+    // bottom edge), less the trackpad's smallest size when it's on (the pad grows into what's left).
+    const bar = host.querySelector('.pl-bar');
     const r = board.getBoundingClientRect();
-    const room = (below ? below.getBoundingClientRect().top : innerHeight) - 16 - r.bottom;
+    const barTop = bar && document.documentElement.getAttribute('data-bar') === 'bottom' ? bar.getBoundingClientRect().top : innerHeight - 16;
+    const padMin = pad && pad.isConnected ? PAD_MIN + 16 : 0;
+    const room = barTop - padMin - 16 - r.bottom;
     const want = innerHeight * LOW_TOP - r.top;
     const offset = Math.max(0, Math.min(want, room));
     if (offset > 0) board.style.marginTop = Math.round(offset) + 'px';
