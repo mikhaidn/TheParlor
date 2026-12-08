@@ -40,7 +40,9 @@
     "freecellStats": "{won} won · best {best}",
     "freecellMeta": "Classic numbered deals",
     "bakersTitle": "Baker’s Game",
-    "bakersMeta": "FreeCell, built by suit"
+    "bakersMeta": "FreeCell, built by suit",
+    "klondikeMeta": "Draw one or draw three",
+    "spiderMeta": "One, two or four suits"
   },
 
   "table": {
@@ -60,7 +62,9 @@
     "pile": {
       "cell": "Free cell {n}",
       "foundation": "Foundation {n}",
-      "tableau": "Column {n}"
+      "tableau": "Column {n}",
+      "stock": "Stock",
+      "waste": "Waste"
     }
   },
 
@@ -212,6 +216,14 @@
     "tablePositionHelp": "Low starts the cards mid-screen with the bar at the bottom, for playing lying down or one-handed.",
     "tableTop": "Top",
     "tableLow": "Low",
+    "klondikeGroup": "Klondike",
+    "klondikeDraw": "Draw",
+    "klondikeDrawHelp": "Starts with your next game.",
+    "drawOne": "One",
+    "drawThree": "Three",
+    "spiderGroup": "Spider",
+    "spiderSuits": "Suits",
+    "spiderSuitsHelp": "One suit is the gentlest. Starts with your next game.",
     "rankColors": "Rank colors",
     "rankColorsHelp": "Every card gets a tint by rank, ace to king, so you can read the table at a glance.",
     "winAnimation": "Win cascade",
@@ -427,6 +439,12 @@
     "brand": "Parlor",
     "brandHome": "Parlor home",
     "freecellTable": "FreeCell table",
+    "klondikeTitle": "Klondike — Parlor",
+    "klondikeDescription": "Klondike solitaire, draw one or draw three.",
+    "klondikeTable": "Klondike table",
+    "spiderTitle": "Spider — Parlor",
+    "spiderDescription": "Spider solitaire with one, two or four suits.",
+    "spiderTable": "Spider table",
     "labTitle": "Lab — Parlor",
     "labDescription": "Tunables and a sandbox for Parlor."
   },
@@ -496,6 +514,45 @@
     "broken": "This replay link is damaged or from a newer Parlor.",
     "brokenHelp": "Ask for the link again, or check that it was copied in full.",
     "notThisDeal": "This replay doesn’t match its deal, so it can’t be shown."
+  },
+
+  "games": {
+    "klondike": "Klondike",
+    "spider": "Spider"
+  },
+
+  "solitaire": {
+    "spiderHome": "Full runs go home by themselves.",
+    "notHere": "Cards can’t go there.",
+    "fillFirst": "Fill every empty column before dealing.",
+    "chooseBody": "Every deal number is the same layout everywhere."
+  },
+
+  "rules": {
+    "klondike": {
+      "title": "How to play Klondike",
+      "goalTitle": "Goal",
+      "goal": "Move all 52 cards to the four foundations, ace to king in each suit.",
+      "buildTitle": "Columns",
+      "build": "Build down in alternating colors: a red 9 on a black 10. A face-up run moves together. When a face-down card is uncovered, it turns over.",
+      "emptyTitle": "Empty columns",
+      "empty": "Only a king, or a run that starts with a king, can fill an empty column.",
+      "stockTitle": "The stock",
+      "stock": "Tap the stock to turn over one card, or three (Settings → Klondike). When it runs out, tap again to turn the waste back over."
+    },
+    "spider": {
+      "title": "How to play Spider",
+      "goalTitle": "Goal",
+      "goal": "Build eight runs from king down to ace, each in one suit. A finished run goes home by itself.",
+      "buildTitle": "Columns",
+      "build": "Put any card on a card one rank higher, whatever the suit. Only a run in one suit moves together.",
+      "emptyTitle": "Empty columns",
+      "empty": "Any card or run can fill an empty column.",
+      "stockTitle": "The stock",
+      "stock": "Tap the stock to deal one card onto every column. Every column needs at least one card first.",
+      "suitsTitle": "Suits",
+      "suits": "Play with one, two or four suits (Settings → Spider). One suit is the gentlest."
+    }
   },
 
   "lab": {

@@ -392,7 +392,74 @@ async def lab():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab}
+async def solitaire():
+    # Klondike and Spider through the UI: the stock draws and deals, a column move turns the card
+    # under it face up, undo, reload-resume, the Settings options, and the launcher tiles.
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'klondike/?deal=42'); await board(pg)
+        piles = await pg.locator('.pl-board > [data-pile]').evaluate_all("e => e.map(x => x.dataset.pile)")
+        assert piles[:2] == ['stock.0', 'waste.0'] and len([x for x in piles if x.startswith('tableau')]) == 7, piles
+        down = await pg.locator('.pl-board .pl-card.pl-down').count()
+        await pg.locator('[data-pile="stock.0"]').click(); await settled(pg)
+        waste = await pg.locator('[data-pile="waste.0"] .pl-card:not(.pl-down)').count()
+        title = await pg.locator('.pl-bar-title').text_content()
+        print('klondike:', title, '| face-down', down, '| waste after a draw', waste)
+        assert title == 'Klondike' and down == 21 + 1 and waste == 1   # 21 in the columns + the stock's top card
+        # Play the first column-to-column or waste move the engine suggests, by tapping.
+        mv = await pg.evaluate("""async () => {
+          const { createEngine } = await import('../js/engine.js');
+          const e = createEngine(window.Parlor, 'parlor.rules.klondike');
+          let s = e.initial(42); s = e.apply(s, e.stockMove(s));
+          return e.legalMoves(s).filter((m) => m.kind !== 'stock' && m.kind !== 'foundation')[0] || null;
+        }""")
+        print('klondike move', mv)
+        if mv:
+            if mv['from'] == 'waste.0': await pg.locator('[data-pile="waste.0"]').click(position={'x': 10, 'y': 8})
+            else:
+                n = await pg.locator(f'[data-pile="{mv["from"]}"] > .pl-card').count()
+                await pg.locator(f'[data-pile="{mv["from"]}"] > .pl-card').nth(n - 1).click(position={'x': 10, 'y': 8})
+            await pg.locator(f'[data-pile="{mv["to"]}"]').click(position={'x': 10, 'y': 8}); await settled(pg)
+        moves = await pg.locator('.pl-stat-value').nth(1).text_content()
+        await pg.reload(); await board(pg)
+        moves2 = await pg.locator('.pl-stat-value').nth(1).text_content()
+        print('klondike moves', moves, 'after reload', moves2); assert moves == moves2 and int(moves) >= 1
+        await pg.get_by_role('button', name='Undo').click(); await settled(pg)
+        moves3 = await pg.locator('.pl-stat-value').nth(1).text_content()
+        assert int(moves3) == int(moves) - 1, (moves, moves3)
+        # Settings → Klondike → Draw: Three applies to the next game.
+        await pg.get_by_role('button', name='Menu').click(); await pg.get_by_role('button', name='Settings').click()
+        await pg.locator('.pl-set-group', has_text='Klondike').get_by_role('radio', name='Three').click()
+        await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
+        await pg.get_by_role('button', name='Menu').click(); await pg.get_by_role('button', name='New game').click()
+        if await pg.locator('.pl-scrim').count(): await pg.get_by_role('button', name='Leave').click()
+        await board(pg); await settled(pg)
+        await pg.locator('[data-pile="stock.0"]').click(); await settled(pg)
+        fanned = await pg.locator('[data-pile="waste.0"] > .pl-card').count()
+        print('draw three: waste shows', fanned); assert fanned == 3
+        await pg.get_by_role('button', name='Menu').click(); await pg.get_by_role('button', name='How to play').click()
+        rules = await pg.locator('.pl-sheet-title').text_content(); print('rules:', rules); assert rules == 'How to play Klondike'
+        await pg.keyboard.press('Escape')
+        # Spider: ten columns, a deal puts one face-up card on each.
+        await pg.goto(BASE+'spider/?deal=5'); await board(pg)
+        cols = [await pg.locator(f'[data-pile="tableau.{i}"] > .pl-card').count() for i in range(10)]
+        await pg.locator('[data-pile="stock.0"]').click(); await settled(pg)
+        cols2 = [await pg.locator(f'[data-pile="tableau.{i}"] > .pl-card').count() for i in range(10)]
+        tops = await pg.locator('[data-pile^="tableau."] > .pl-card:last-child.pl-down').count()
+        print('spider columns', cols, '→', cols2)
+        assert cols == [6]*4 + [5]*6 and cols2 == [c + 1 for c in cols] and tops == 0
+        ids = await pg.locator('.pl-board .pl-card[data-cid]').evaluate_all("e => e.map(x => x.dataset.cid)")
+        assert len(ids) == len(set(ids)), 'every drawn card has its own id'
+        await pg.goto(BASE); await pg.locator('.pl-tile').first.wait_for()
+        tiles = await pg.locator('.pl-tile:not([aria-disabled])').all_text_contents()
+        print('launcher tiles', [t[:30] for t in tiles])
+        assert any('Klondike' in t for t in tiles) and any('Spider' in t for t in tiles)
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

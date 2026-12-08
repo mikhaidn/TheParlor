@@ -4,7 +4,9 @@ Classic card games with one look and one set of controls that work the same with
 
 What's here now:
 
-- **Launcher**: every game as a tile. FreeCell and Baker's Game are playable; Klondike, Spider, Pyramid, TriPeaks and Hearts are marked "Coming soon".
+- **Launcher**: every game as a tile. FreeCell, Baker's Game, Klondike and Spider are playable; Pyramid, TriPeaks and Hearts are marked "Coming soon".
+- **Klondike** (draw one or three) and **Spider** (one, two or four suits): numbered deals (`?deal=N`, the same layout everywhere), tap the stock to draw / deal, face-down cards turn over as they're uncovered, Spider's finished runs go home by themselves, undo, hints, saved game, stats. Rules in `site/js/solitaire.js`; page in `site/js/solitaire-page.js`. No replay codes or Daily for these yet.
+- **Appearance settings**: theme packs (Classic, Parchment, Midnight, Gilded), rank colors (a tint per rank, ace to king), table position Top / Low (cards mid-screen, bar at the bottom), game bar top / bottom, win cascade.
 - **FreeCell**: classic Microsoft-numbered deals (Deal #617 is the same layout everywhere), with undo, hints, safe auto-moves, win stats, and a saved game that survives reloads.
 - **Parlor Daily**: one FreeCell deal a day, the same for everyone and worked out from the date (Daily #1 = Nov 25, 2026). It has a streak, a week strip, a Stats calendar (past days can be played late: they count toward Solved but not the streak), a Solved screen with a share grid, and a text-first share sheet with an image option.
 - **Replays**: every solve is saved as a short replay code. The share sheet can add a replay link and a QR code (opt-in). Opening someone's replay of a Daily you haven't solved shows only their result, face down: solve it first, or watch anyway and that day can't count toward your streak ("Watched first" in the calendar). The viewer steps, scrubs and plays the solve as played (undos and restarts included) or as the clean line, and "Play from here" turns any point into practice. Format: `site/js/replay-code.js` and the *Replay code v1* board in `design/daily/`.
@@ -140,4 +142,4 @@ A hidden page at `/lab/` for trying out drag feel, motion, colours and fonts on 
 - **Deal 11982** is the one unsolvable deal in 1–32000. Random deals and the daily skip it. `node tools/test.mjs --daily-check --days N` runs the solver over upcoming daily deals before they go live.
 - **Daily ranking** ("faster than 68% of players"), **launch metrics** and **tips** need a backend. Events are already named and shaped per the Metrics design in `js/analytics.js`. Set `ENDPOINT` there, and `TIP_URL` in `js/daily-page.js`, when ready.
 - Only the **free** packs (Parchment deck, Baker's Game) are registered. Paid and earned packs need an ownership check first (see `design/system/content-model.md`).
-- **Next games**: Klondike and Spider need the two vocabulary additions named in the content model (`stock.draw`, `complete`).
+- **Klondike and Spider** are written as code (`site/js/solitaire.js`) rather than the content model's vocabulary; `stock.draw` and `complete` would let them become plain ruleset definitions later.
