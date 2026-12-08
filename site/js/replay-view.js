@@ -15,6 +15,8 @@ import { MOTION, springEase, reduceMotion } from './motion.js';
 const START_KEY = 'parlor.replay.start';
 const SUIT_CHAR = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
 const FOUNDATION_ORDER = ['spades', 'hearts', 'diamonds', 'clubs'];
+// Playback pace at 1×: each move glides for moveMs, then the board rests for restMs.
+const PLAY = { moveMs: 380, restMs: 240 };
 
 const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -186,7 +188,7 @@ function viewer(view, data, code, ctx) {
   document.body.classList.add('on-felt');
   const { engine, n } = data;
   const settings = getSettings();
-  const ui = { mode: 'played', step: 0, playing: false, speed: 1, timer: null };
+  const ui = { mode: 'played', step: 0, playing: false, speed: 1, timer: null, run: 0 };
   const lines = {
     played: data.asPlayed.map((st, i, all) => {
       // An undo describes the move it took back: the last move still on the board before it.
@@ -247,7 +249,7 @@ function viewer(view, data, code, ctx) {
     const sp = ui.speed, k = (ms) => Math.max(40, ms / sp);
     const fz = engine.zones.foundation;
     const moved = new Set();
-    if (anim.type === 'forward') {
+    if (anim.type === 'forward' || anim.type === 'play') {
       const pile = boardHost.querySelector(`[data-pile="${anim.step.move.to}"]`);
       if (pile) (pile.classList.contains('pl-card') ? [pile] : [...pile.querySelectorAll(':scope > .pl-card')].slice(-anim.step.moved.length)).forEach((el) => moved.add(el));
     }
@@ -261,7 +263,9 @@ function viewer(view, data, code, ctx) {
       const pid = el.closest('[data-pile]')?.dataset.pile || '';
       let timing;
       if (anim.type === 'forward' && moved.has(el)) timing = { duration: k(MOTION.dropMs), easing: springEase(MOTION.dropOvershoot) };
-      else if (anim.type === 'forward' && pid.startsWith(fz)) { homes.push({ el, dx, dy, pid }); return; }
+      // Playing: one long smooth glide per move (no spring), so motion flows from step to step.
+      else if (anim.type === 'play' && moved.has(el)) timing = { duration: k(PLAY.moveMs), easing: MOTION.autoEase };
+      else if ((anim.type === 'forward' || anim.type === 'play') && pid.startsWith(fz)) { homes.push({ el, dx, dy, pid }); return; }
       else if (anim.type === 'smooth') timing = { duration: k(MOTION.undoMs), easing: MOTION.autoEase };
       else timing = { duration: k(MOTION.tapMs), easing: 'ease-out' };
       el.animate([{ transform: `translate(${dx}px, ${dy}px)`, zIndex: 5 }, { transform: 'none', zIndex: 5 }], timing);
@@ -269,7 +273,7 @@ function viewer(view, data, code, ctx) {
     // Cards that went home by themselves: one after another, smooth, after the move lands halfway.
     homes.sort((a, b) => a.pid.localeCompare(b.pid)).forEach(({ el, dx, dy }, i) => {
       el.animate([{ transform: `translate(${dx}px, ${dy}px)`, zIndex: 5 }, { transform: 'none', zIndex: 5 }],
-        { duration: k(MOTION.autoMs), easing: MOTION.autoEase, delay: k(MOTION.dropMs * 0.5 + i * MOTION.autoStagger), fill: 'backwards' });
+        { duration: k(MOTION.autoMs), easing: MOTION.autoEase, delay: k((anim.type === 'play' ? PLAY.moveMs : MOTION.dropMs) * 0.5 + i * MOTION.autoStagger), fill: 'backwards' });
     });
   }
 
@@ -311,22 +315,34 @@ function viewer(view, data, code, ctx) {
     modeBtns.clean.textContent = t('replay.cleanLine', { count: lines.clean.length - 1 });
     for (const [k, b] of Object.entries(modeBtns)) b.setAttribute('aria-pressed', String(ui.mode === k));
   }
-  function go(k) {
+  function go(k, playing) {
     const L = steps(), from = ui.step, to = Math.max(0, Math.min(L.length - 1, k));
     let anim = null;
-    if (to === from + 1) anim = L[to].kind === 'move' ? { type: 'forward', step: L[to] } : { type: 'smooth' };
+    if (to === from + 1) anim = L[to].kind === 'move' ? { type: playing ? 'play' : 'forward', step: L[to] } : { type: 'smooth' };
     else if (to === from - 1) anim = { type: 'smooth' };
     ui.step = to;
     render(anim);
   }
-  function stop() { clearInterval(ui.timer); ui.timer = null; ui.playing = false; }
+  // Playback waits for each step's cards (auto-moves included) to land, then rests briefly, so
+  // a move is never cut off mid-glide by the next one and the pace stays even at every speed.
+  function stop() { clearTimeout(ui.timer); ui.timer = null; ui.playing = false; ui.run++; }
+  function landed() {
+    const list = boardHost.getAnimations ? boardHost.getAnimations({ subtree: true }) : (document.getAnimations ? document.getAnimations() : []);
+    return Promise.all(list.map((a) => a.finished.catch(() => {})));
+  }
   function start() {
-    clearInterval(ui.timer);
+    clearTimeout(ui.timer);
     ui.playing = true;
-    ui.timer = setInterval(() => {
+    const run = ++ui.run;
+    const next = async () => {
+      if (!ui.playing || run !== ui.run) return;
       if (ui.step >= steps().length - 1) { stop(); render(); return; }
-      go(ui.step + 1);
-    }, 700 / ui.speed);
+      go(ui.step + 1, true);
+      await landed();
+      if (!ui.playing || run !== ui.run) return;
+      ui.timer = setTimeout(next, PLAY.restMs / ui.speed);
+    };
+    ui.timer = setTimeout(next, PLAY.restMs / ui.speed);
   }
   function setMode(m) {
     if (m === ui.mode) return;
