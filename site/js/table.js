@@ -396,6 +396,7 @@ export function mountGame(host, o) {
     });
     table.querySelectorAll('[data-pile]').forEach((el) => {
       el.tabIndex = 0;
+      el.setAttribute('role', 'button'); // a pile is used like a button (Enter, click, keyboard-hint tools)
       if (el.classList.contains('pl-pile') && el.dataset.pile.startsWith(engine.zones.foundation + '.')) el.removeAttribute('aria-label'); // named below, in en.json words
       if (!el.getAttribute('aria-label')) { const [z, i] = el.dataset.pile.split('.'); el.setAttribute('aria-label', t('table.pile.' + z, { n: +i + 1 })); }
     });
@@ -1098,20 +1099,44 @@ export function mountGame(host, o) {
     if (k === 'ArrowUp' && cur) { const j = tab.indexOf(cur); if (j >= 0) return go(top[Math.min(j, top.length - 1)]); }
     if ((k === 'Enter' || k === ' ') && cur) {
       e.preventDefault();
-      const pid = cur.dataset.pile; focusPid = pid;
-      if (isStock(pid)) { useStock(); return; }
-      const p = engine.pile(state, pid);
-      if (selection) {
-        if (selection.pile === pid) { selection = null; render(); return; }
-        const r = tryMove(selection.pile, selection.index, pid, selection.flex);
-        if (!r.ok) toast(reasonText(r));
-        return;
-      }
-      if (!p.length) return;
-      const idx = pid.startsWith(engine.zones.tableau) ? engine.runStart(p) : p.length - 1;
-      if (engine.canPickUp(state, pid, idx)) { selection = { pile: pid, index: idx, flex: true }; render(); }
+      activate(cur.dataset.pile);
     }
   }
+  /**
+   * Use a whole pile, as Enter does and as a plain click on a pile does (keyboard-hint tools like
+   * Vimium click that way): pick up its movable run (it then moves as many cards as fit), drop the
+   * held cards there, draw from the stock, or play a TriPeaks / Pyramid card.
+   */
+  function activate(pid) {
+    focusPid = pid;
+    if (isStock(pid)) { useStock(); return; }
+    const p = engine.pile(state, pid);
+    if (selection) {
+      if (selection.pile === pid) { selection = null; render(); return; }
+      const r = tryMove(selection.pile, selection.index, pid, selection.flex);
+      if (!r.ok) toast(reasonText(r));
+      return;
+    }
+    if (!p.length) return;
+    if (engine.tapMove) {
+      const m = engine.tapMove(state, pid);
+      if (m && m.from) { clearHint(); commit(m); return; }
+      if (engine.tapOnly) { toast(m && m.reasonKey ? t(m.reasonKey) : t('table.cantMove')); return; }
+    }
+    const idx = pid.startsWith(engine.zones.tableau) ? engine.runStart(p) : p.length - 1;
+    if (engine.canPickUp(state, pid, idx)) { selection = { pile: pid, index: idx, flex: true }; render(); }
+  }
+  // A click with no pointer press before it (Vimium and other keyboard-hint tools send bare mouse
+  // clicks) uses the pile like Enter. Real taps and clicks are already handled from pointer events.
+  let lastPointerUp = -Infinity;
+  host.addEventListener('pointerup', () => { lastPointerUp = performance.now(); }, true);
+  host.addEventListener('click', (e) => {
+    if (performance.now() - lastPointerUp < 700) return;
+    const el = e.target.closest && e.target.closest('[data-pile]');
+    if (!el || !host.contains(el)) return;
+    note('click', `no pointer press · ${el.dataset.pile}`);
+    activate(el.dataset.pile);
+  });
   host.addEventListener('keydown', onKey);
   host.addEventListener('focusin', (e) => { const el = e.target.closest && e.target.closest('[data-pile]'); if (el) focusPid = el.dataset.pile; });
 

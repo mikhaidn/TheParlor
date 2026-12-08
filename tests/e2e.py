@@ -626,6 +626,15 @@ async def desk():
         print('recorded kinds', sorted(kinds))
         assert hov == 1 and m1 == '1' and m2 == '0' and size == 'large' and 'freecell' in pg.url
         assert {'MOVE', 'UNDO', 'right-click', 'gesture', 'pinch', 'wheel'} <= kinds and '# game parlor.rules.freecell · deal 617' in log
+        # Vimium-style: bare mouse clicks (no pointer events) on piles pick up and drop, like Enter.
+        await pg.goto(BASE+'freecell/?deal=617'); await board(pg)
+        roles = await pg.locator('.pl-board > [data-pile][role="button"]').count()
+        await pg.evaluate("""() => { for (const pid of ['tableau.4', 'tableau.7']) { const el = document.querySelector(`[data-pile="${pid}"]`);
+          for (const ty of ['mousedown', 'mouseup', 'click']) el.dispatchEvent(new MouseEvent(ty, { bubbles: true, cancelable: true, view: window })); } }""")
+        await settled(pg)
+        vm = await pg.locator('.pl-stat-value').nth(1).text_content()
+        print('vimium: piles as buttons', roles, '| moves after two bare clicks', vm)
+        assert roles == 16 and vm == '1'
         # Lab → Controls → Two fingers: Move the card. Point at a card, two-finger move, stop: it drops.
         await pg.goto(BASE+'404.html')
         await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'rec.mode':'on','desk.twoFinger':'drag'},tokens:{light:{},dark:{}},fonts:{}}))")
