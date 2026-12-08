@@ -150,7 +150,7 @@ export function markRanks(root) {
 
 export function openRules(game = 'freecell') {
   let close;
-  if (game === 'klondike' || game === 'spider') {
+  if (['klondike', 'spider', 'tripeaks', 'pyramid'].includes(game)) {
     // The design system's rules sheet covers FreeCell; these two come from en.json (rules.*).
     const sec = (key) => {
       const d = document.createElement('div'); d.className = 'pl-rules-sec';
@@ -158,7 +158,7 @@ export function openRules(game = 'freecell') {
       d.append(h, para(t(`rules.${game}.${key}`)));
       return d;
     };
-    const keys = game === 'klondike' ? ['goal', 'build', 'empty', 'stock'] : ['goal', 'build', 'empty', 'stock', 'suits'];
+    const keys = game === 'spider' ? ['goal', 'build', 'empty', 'stock', 'suits'] : ['goal', 'build', 'empty', 'stock'];
     close = P.openSheet(P.Sheet({ title: t(`rules.${game}.title`), className: 'pl-rules', children: keys.map(sec), onClose: () => close() }));
     return;
   }
@@ -333,7 +333,7 @@ export function mountGame(host, o) {
     ].filter(Boolean);
 
     const shown = displayState();
-    const table = P.FreeCellTable({
+    const tableProps = {
       layout: engine.rules.layout,
       state: shown,
       selection: selection ? { pile: selection.pile, index: selection.index } : null,
@@ -341,7 +341,8 @@ export function mountGame(host, o) {
       leftHanded: s.play.leftHanded,
       cardSize: s.appearance.cardSize,
       bar: { game: o.title || engine.name, deal: (o.dealLabel || t('table.dealLabel', { deal })) + (labActive() && !isLabPage() ? ' · ' + t('lab.chip') : ''), stats, actions },
-    });
+    };
+    const table = engine.free ? freeTable(tableProps) : P.FreeCellTable(tableProps);
     host.replaceChildren(table);
     localize(table);
     timeEl = null;
@@ -353,7 +354,7 @@ export function mountGame(host, o) {
       if (!el.getAttribute('aria-label')) { const [z, i] = el.dataset.pile.split('.'); el.setAttribute('aria-label', t('table.pile.' + z, { n: +i + 1 })); }
     });
     tagCards(table, shown);
-    if (engine.zones.waste) table.querySelector(`[data-pile="${engine.zones.waste}.0"]`)?.setAttribute('data-fan', engine.draw === 3 ? 'fan' : 'stack');
+    if (engine.game === 'klondike') table.querySelector(`[data-pile="${engine.zones.waste}.0"]`)?.setAttribute('data-fan', engine.draw === 3 ? 'fan' : 'stack');
     if (s.play.nextCards && engine.nextCards !== false) markNextCards(table);
     markRanks(table);
     if (focusPid) host.querySelector(`[data-pile="${focusPid}"]`)?.focus({ preventScroll: true });
@@ -383,6 +384,49 @@ export function mountGame(host, o) {
     if (offset > 0) board.style.marginTop = Math.round(offset) + 'px';
   }
   addEventListener('resize', placeBoard);
+
+  /**
+   * TriPeaks and Pyramid: cards overlap in peaks and a pyramid, which the design system's grid
+   * Board can't draw, so the board is built here from the engine's free layout (engine.free):
+   * each pile absolutely placed in card units, with the same parts as the design system's table
+   * (GameBar, PlayingCard, CardSlot, Pile) and the same [data-pile] structure, so input, animation,
+   * the trackpad and Low table all work unchanged.
+   */
+  function freeTable(props) {
+    const root = document.createElement('div');
+    root.className = 'pl-fc pl-tablebox';
+    if (props.cardSize) root.setAttribute('data-card-size', props.cardSize);
+    root.appendChild(P.GameBar(props.bar));
+    const L = engine.free;
+    const board = document.createElement('div');
+    board.className = 'pl-board pa-free-board';
+    board.style.setProperty('--cols', L.cols);
+    board.style.setProperty('--rows', L.rows);
+    board.setAttribute('data-layout', engine.game);
+    for (const spot of L.piles) {
+      const [zone, i] = spot.pid.split('.');
+      const cards = (props.state[zone] || [])[+i] || [];
+      const sel = props.selection && props.selection.pile === spot.pid;
+      const lit = props.hint === spot.pid;
+      let node;
+      if (!cards.length) {
+        if (spot.kind === 'card') continue; // a cleared card leaves felt, not a slot
+        node = P.CardSlot({ kind: zone === engine.zones.foundation ? 'foundation' : 'cell', label: spot.label, hint: lit });
+      } else if (spot.kind === 'stack' && cards.length > 1) {
+        node = P.Pile({ cards: cards.slice(-2), fan: 'none' });
+      } else {
+        const c = cards[cards.length - 1];
+        node = P.PlayingCard({ rank: c.rank, suit: c.suit, faceDown: c.faceDown, hint: c.hint || lit, selected: sel, disabled: engine.dim ? engine.dim(state, spot.pid) : false });
+      }
+      node.classList.add('pl-zone', 'pl-zone-' + zone);
+      node.setAttribute('data-pile', spot.pid);
+      node.style.setProperty('--x', spot.x);
+      node.style.setProperty('--y', spot.y);
+      board.appendChild(node);
+    }
+    root.appendChild(board);
+    return root;
+  }
 
   /** The stock shows what's left in it: Spider's deals, Klondike's cards. */
   function markStock(table) {
@@ -572,7 +616,8 @@ export function mountGame(host, o) {
       // The win cascade (site/js/celebrate.js), then the win screen.
       if (rects && !reduceMotion() && getSettings().appearance.winAnimation !== false) {
         const fz = engine.zones.foundation;
-        const piles = state[fz].map((p, i) => ({ pid: `${fz}.${i}`, suit: engine.foundationFace ? engine.foundationFace(p).suit : p[p.length - 1]?.suit, count: p.length })).filter((f) => f.count);
+        const piles = state[fz].map((p, i) => ({ pid: `${fz}.${i}`, suit: engine.foundationFace ? engine.foundationFace(p).suit : p[p.length - 1]?.suit, count: p.length,
+          cards: engine.game === 'spider' ? p.slice() : p.slice().reverse() })).filter((f) => f.count);
         try { await cascade(host, piles); } catch { /* the win screen still opens */ }
       }
       o.onWin && o.onWin(result);
@@ -625,6 +670,12 @@ export function mountGame(host, o) {
 
   function tap(loc) {
     if (isStock(loc.pid)) { lastTap = { t: 0, pid: null }; useStock(); return; }
+    // TriPeaks plays a card with one tap; Pyramid sends a king home with one tap.
+    if (engine.tapMove && !selection && loc.index >= 0) {
+      const m = engine.tapMove(state, loc.pid);
+      if (m && m.from) { clearHint(); lastTap = { t: 0, pid: null }; commit(m); return; }
+      if (engine.tapOnly) { toast(m && m.reasonKey ? t(m.reasonKey) : t('table.cantMove')); return; }
+    }
     const at = performance.now();
     const dbl = at - lastTap.t < tune('tap.doubleMs') && lastTap.pid === loc.pid;
     lastTap = { t: at, pid: loc.pid };

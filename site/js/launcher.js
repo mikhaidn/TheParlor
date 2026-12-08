@@ -56,8 +56,8 @@ function renderTiles() {
     { game: 'freecell', title: t('launcher.bakersTitle'), meta: t('launcher.bakersMeta'), href: 'freecell/?rules=parlor.rules.bakers-game' },
     solitaireTile('klondike'),
     solitaireTile('spider'),
-    { game: 'pyramid', meta: t('common.comingSoon') },
-    { game: 'tripeaks', meta: t('common.comingSoon') },
+    solitaireTile('pyramid'),
+    solitaireTile('tripeaks'),
     { game: 'hearts', meta: t('common.comingSoon') },
   ];
   const grid = document.getElementById('games');

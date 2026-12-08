@@ -514,7 +514,71 @@ async def trackpad():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad}
+async def peaks():
+    # TriPeaks and Pyramid through the UI: one-tap plays, pairs by two taps, the stock, undo, resume.
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        legal = """async ([id, deal, steps]) => {
+          const { createEngine } = await import('../js/engine.js');
+          const e = createEngine(window.Parlor, id); let s = e.initial(deal);
+          for (const m of steps) s = e.apply(s, m);
+          return e.legalMoves(s);
+        }"""
+        # TriPeaks: draw until a card plays, then play it with one tap.
+        await pg.goto(BASE+'tripeaks/?deal=17'); await board(pg)
+        assert await pg.locator('.pa-free-board > [data-pile^="peak."]').count() == 28
+        steps = []
+        for n in range(23):
+            moves = await pg.evaluate(legal, ['parlor.rules.tripeaks', 17, steps])
+            play = [m for m in moves if m['kind'] == 'play']
+            if play: break
+            await pg.locator('[data-pile="stock.0"]').click(); await settled(pg)
+            steps.append({'from': 'stock.0', 'index': 22 - n, 'to': 'waste.0'})
+        assert play, 'a card became playable'
+        before = await pg.locator('.pa-free-board > [data-pile^="peak."]').count()
+        await pg.locator(f'[data-pile="{play[0]["from"]}"]').click(); await settled(pg)
+        after = await pg.locator('.pa-free-board > [data-pile^="peak."]').count()
+        moves_shown = await pg.locator('.pl-stat-value').nth(1).text_content()
+        print('tripeaks: draws', len(steps), '| peaks', before, '→', after, '| moves', moves_shown)
+        assert after == before - 1 and int(moves_shown) == len(steps) + 1
+        await pg.reload(); await board(pg)
+        assert await pg.locator('.pa-free-board > [data-pile^="peak."]').count() == after, 'resumes'
+        await pg.get_by_role('button', name='Undo').click(); await settled(pg)
+        assert await pg.locator('.pa-free-board > [data-pile^="peak."]').count() == before
+        # Pyramid: a king goes with one tap; a pair goes with two taps.
+        await pg.goto(BASE+'pyramid/?deal=23'); await board(pg)
+        moves = await pg.evaluate(legal, ['parlor.rules.pyramid', 23, []])
+        king = [m for m in moves if m['kind'] == 'king'][0]
+        await pg.locator(f'[data-pile="{king["from"]}"]').click(); await settled(pg)
+        steps = [{'from': king['from'], 'index': king['index'], 'to': king['to']}]
+        gone = await pg.locator(f'.pa-free-board > [data-pile="{king["from"]}"]').count()
+        moves = await pg.evaluate(legal, ['parlor.rules.pyramid', 23, steps])
+        pair = [m for m in moves if m['kind'] == 'pair']
+        while not pair:
+            await pg.locator('[data-pile="stock.0"]').click(); await settled(pg)
+            st = await pg.evaluate("""async ([steps]) => { const { createEngine } = await import('../js/engine.js'); const e = createEngine(window.Parlor, 'parlor.rules.pyramid'); let s = e.initial(23); for (const m of steps) s = e.apply(s, m); return e.stockMove(s); }""", [steps])
+            steps.append({'from': st['from'], 'index': st['index'], 'to': st['to']})
+            moves = await pg.evaluate(legal, ['parlor.rules.pyramid', 23, steps])
+            pair = [m for m in moves if m['kind'] == 'pair']
+        m = pair[0]
+        await pg.locator(f'[data-pile="{m["from"]}"]').click(position={'x': 8, 'y': 8})
+        await pg.locator(f'[data-pile="{m["to"]}"]').click(position={'x': 8, 'y': 8}); await settled(pg)
+        discard = await pg.evaluate("""async ([steps]) => { const { createEngine } = await import('../js/engine.js'); const e = createEngine(window.Parlor, 'parlor.rules.pyramid'); let s = e.initial(23); for (const m of steps) s = e.apply(s, m); return s.foundation[0].length; }""", [steps + [{'from': m['from'], 'index': m['index'], 'to': m['to']}]])
+        saved = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.game.pyramid')).moves.length")
+        print('pyramid: king gone', gone == 0, '| pair', m['from'], '+', m['to'], '| saved moves', saved, '| discard', discard)
+        assert gone == 0 and saved == len(steps) + 1 and discard == 3
+        await pg.get_by_role('button', name='Menu').click(); await pg.get_by_role('button', name='How to play').click()
+        assert await pg.locator('.pl-sheet-title').text_content() == 'How to play Pyramid'
+        await pg.keyboard.press('Escape')
+        await pg.goto(BASE); await pg.locator('.pl-tile').first.wait_for()
+        tiles = await pg.locator('.pl-tile:not([aria-disabled])').all_text_contents()
+        assert any('Pyramid' in t for t in tiles) and any('TriPeaks' in t for t in tiles), tiles
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

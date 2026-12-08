@@ -6,6 +6,7 @@
 // and undo is "drop the last user move (plus its auto-moves) and replay".
 
 import { isSolitaire, createSolitaire } from './solitaire.js';
+import { isPeaks, createPeaks } from './peaks.js';
 
 export const FOUNDATION_SUITS = ['spades', 'hearts', 'diamonds', 'clubs'];
 export const UNSOLVABLE_DEALS = new Set([11982]); // the one unsolvable deal in 1–32000
@@ -42,6 +43,7 @@ export function follows(under, over, build) {
 
 export function createEngine(P, rulesId = 'parlor.rules.freecell') {
   if (isSolitaire(rulesId)) return createSolitaire(P, rulesId); // Klondike, Spider
+  if (isPeaks(rulesId)) return createPeaks(P, rulesId); // TriPeaks, Pyramid
   const rs = P.defs.get(rulesId) || P.defs.get('parlor.rules.freecell');
   const zones = rs.zones;
   const pileIds = (state, zone) => (state[zone] || []).map((_, i) => `${zone}.${i}`);
