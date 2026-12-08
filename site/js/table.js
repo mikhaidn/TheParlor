@@ -24,6 +24,26 @@ import { tune, labActive, labState, isLabPage } from './lab.js';
 const PAD_MIN = 160; // the trackpad's smallest height; it grows to fill the free felt
 const LOW_TOP = 0.36; // Table position Low: where the top row of cards starts, as a share of the screen height
 
+/**
+ * Squared piles draw their top two cards, so the card underneath is already there whenever the top
+ * one moves (glides home, is dragged away, is undone). A pile drawn as its top card alone looks empty
+ * for the length of every such move. The design system draws fan "none" zones as one card, so this
+ * returns the layout with those zones as piles; app.css squares them (.pl-zone-foundation etc.).
+ */
+const STACKED = new Map();
+const SQUARED = ['foundation', 'waste'];
+export function stackedLayout(id) {
+  if (!id) return id;
+  if (STACKED.has(id)) return STACKED.get(id);
+  const L = P.defs.get(id);
+  if (!L) return id;
+  const out = { ...L, id: L.id + '.stacked', zones: L.zones.map((z) => (SQUARED.includes(z.kind) && (z.fan || 'none') === 'none' ? { ...z, fan: 'down' } : z)) };
+  STACKED.set(id, out);
+  return out;
+}
+/** The top two cards of a pile (for squared piles). */
+export const topTwo = (p) => p.slice(-2);
+
 let toastEl, toastTimer;
 /** A short message at the bottom of the screen. action: { label, onClick } adds a button (e.g. Undo). */
 export function toast(msg, action) {
@@ -265,8 +285,8 @@ export function mountGame(host, o) {
   function displayState() {
     const s = {};
     for (const k of Object.keys(state)) s[k] = state[k].map((p) => p.slice());
-    // Foundations show one card: the top (Spider: the king of a finished run).
-    s[engine.zones.foundation] = s[engine.zones.foundation].map((p) => (p.length ? [engine.foundationFace ? engine.foundationFace(p) : p[p.length - 1]] : []));
+    // Foundations show their top two cards, squared (see stackedLayout): Spider shows the king of a finished run.
+    s[engine.zones.foundation] = s[engine.zones.foundation].map((p) => (engine.game === 'spider' ? (p.length ? [engine.foundationFace(p)] : []) : topTwo(p)));
     // Klondike's waste shows its top card, or its top three fanned when drawing three.
     if (engine.zones.waste && s[engine.zones.waste]) s[engine.zones.waste] = s[engine.zones.waste].map((p) => p.slice(-engine.wasteShown));
     if (hint && hint.kind === 'stock') {
@@ -351,7 +371,7 @@ export function mountGame(host, o) {
 
     const shown = displayState();
     const tableProps = {
-      layout: engine.rules.layout,
+      layout: stackedLayout(engine.rules.layout),
       state: shown,
       selection: selection ? { pile: selection.pile, index: selection.index } : null,
       hint: hint ? (hint.kind === 'stock' ? hint.from : hint.to) : null,
@@ -368,6 +388,7 @@ export function mountGame(host, o) {
     });
     table.querySelectorAll('[data-pile]').forEach((el) => {
       el.tabIndex = 0;
+      if (el.classList.contains('pl-pile') && el.dataset.pile.startsWith(engine.zones.foundation + '.')) el.removeAttribute('aria-label'); // named below, in en.json words
       if (!el.getAttribute('aria-label')) { const [z, i] = el.dataset.pile.split('.'); el.setAttribute('aria-label', t('table.pile.' + z, { n: +i + 1 })); }
     });
     tagCards(table, shown);

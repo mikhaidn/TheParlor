@@ -433,9 +433,8 @@ async def solitaire():
         await pg.get_by_role('button', name='Menu').click(); await pg.get_by_role('button', name='Settings').click()
         await pg.locator('.pl-set-group', has_text='Klondike').get_by_role('radio', name='Three').click()
         await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
-        await pg.get_by_role('button', name='Menu').click(); await pg.get_by_role('button', name='New game').click()
-        if await pg.locator('.pl-scrim').count(): await pg.get_by_role('button', name='Leave').click()
-        await board(pg); await settled(pg)
+        # A fixed deal (a random one can send a drawn ace straight home, leaving two showing).
+        await pg.goto(BASE+'klondike/?deal=42'); await board(pg); await settled(pg)
         await pg.locator('[data-pile="stock.0"]').click(); await settled(pg)
         fanned = await pg.locator('[data-pile="waste.0"] > .pl-card').count()
         print('draw three: waste shows', fanned); assert fanned == 3
