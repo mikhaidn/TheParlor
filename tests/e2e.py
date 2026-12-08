@@ -513,6 +513,18 @@ async def trackpad():
         m1 = await pg.evaluate("(() => document.querySelectorAll('[data-pile=\"tableau.1\"] > .pl-card').length)()")
         print('trackpad drag: ghost while dragging', ghost, '| column 2 cards', m0, '→', m1)
         assert ghost == 1 and m1 < m0
+        # Tap, then touch and hold: a drag, like a laptop trackpad (column 3 → free cell 3).
+        tgt = await pg.evaluate("(() => { const c = [...document.querySelectorAll('[data-pile=\"tableau.2\"] > .pl-card')].pop().getBoundingClientRect(); return { x: c.left + 10, y: c.top + 8 }; })()")
+        cell2 = await pg.evaluate("(() => { const c = document.querySelector('[data-pile=\"cell.2\"]').getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.top + c.height / 2 }; })()")
+        k0 = await pg.evaluate("(() => document.querySelectorAll('[data-pile=\"tableau.2\"] > .pl-card').length)()")
+        await pg.evaluate("(t) => { __tp.down(1); __tp.steer(t.x, t.y); __tp.up(1); __tp.down(1); __tp.up(1); __tp.down(1); }", tgt)
+        await pg.wait_for_timeout(260)
+        await pg.evaluate("(t) => __tp.steer(t.x, t.y)", cell2)
+        ghost2 = await pg.locator('.pa-ghost').count()
+        await pg.evaluate("() => __tp.up(1)"); await settled(pg)
+        k1 = await pg.evaluate("(() => document.querySelectorAll('[data-pile=\"tableau.2\"] > .pl-card').length)()")
+        print('trackpad tap-and-hold drag: ghost', ghost2, '| column 3 cards', k0, '→', k1)
+        assert ghost2 == 1 and k1 < k0
         print('errors', errs); assert not errs
         await b.close()
 

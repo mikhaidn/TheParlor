@@ -6,12 +6,17 @@
 //  · Click: tap a second finger while the first rests on the pad (or, if the knob allows, a quick
 //    tap with one finger). Click a card to pick it up, click a pile to drop it there.
 //  · Drag: hold a second finger down and move the first; lift the second finger to drop.
+//    Or, like a laptop trackpad: tap, then touch again and hold (or move) to pick up and drag;
+//    lift to drop. A quick tap-tap is a double-click (sends a card home). So a lone tap waits
+//    TAP_WAIT ms before clicking, to see whether a second touch follows.
 //
 // It plays through the table's own input: each click or drag is sent to the table as the pointer
 // events a mouse would make at the cursor, so taps, drags, double-taps, undo and auto-moves all
 // behave exactly as they do with a real mouse.
 
 const PID = 9137; // the pointer id the cursor's events carry
+const TAP_WAIT = 200; // ms a tap waits for a second touch (tap-and-hold drags, tap-tap double-clicks)
+const HOLD_MS = 160;  // the second touch held this long (or moved) becomes a drag
 
 /**
  * @param {HTMLElement} table  the element mountGame() drew into
@@ -28,6 +33,8 @@ export function attachTrackpad(table, pad, opts) {
   const fingers = new Map(); // pointerId → { x, y, t, moved }
   let lead = null;           // the finger that steers the cursor
   let pressed = false;       // a mouse button is "down" at the cursor
+  let pendingClick = null;   // a tap's click, waiting TAP_WAIT for a second touch
+  let second = null;         // the touch after a tap: { hold timer, dragging }
 
   const bounds = () => (table.querySelector('.pl-board') || table).getBoundingClientRect();
   function place() {
@@ -56,7 +63,17 @@ export function attachTrackpad(table, pad, opts) {
     e.preventDefault();
     try { pad.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 });
-    if (lead == null) { lead = e.pointerId; place(); return; }
+    if (lead == null) {
+      lead = e.pointerId;
+      if (pendingClick) {
+        // A touch right after a tap: hold it (or move) to drag, lift it quickly to double-click.
+        clearTimeout(pendingClick); pendingClick = null;
+        second = { dragging: false, hold: setTimeout(() => { if (second && !second.dragging) { second.dragging = true; press(); } }, HOLD_MS) };
+      }
+      place();
+      return;
+    }
+    if (second) { clearTimeout(second.hold); second = null; }
     // A second finger: the mouse button goes down (a quick lift makes it a click, holding drags).
     press();
   });
@@ -67,6 +84,7 @@ export function attachTrackpad(table, pad, opts) {
     const dx = e.clientX - f.x, dy = e.clientY - f.y;
     f.x = e.clientX; f.y = e.clientY; f.moved += Math.abs(dx) + Math.abs(dy);
     if (e.pointerId !== lead) return;
+    if (second && !second.dragging && f.moved > 6) { clearTimeout(second.hold); second.dragging = true; press(); }
     const k = opts().speed;
     x += dx * k; y += dy * k;
     place();
@@ -80,8 +98,14 @@ export function attachTrackpad(table, pad, opts) {
       // One finger alone, a quick tap that barely moved: a click, if the knob allows it.
       const quick = performance.now() - f.t < 220 && f.moved < 8;
       lead = fingers.size ? fingers.keys().next().value : null;
+      if (second) {
+        clearTimeout(second.hold);
+        const dragging = second.dragging; second = null;
+        if (dragging) release(); else { click(); click(); } // tap-tap: a double-click
+        return;
+      }
       if (pressed && !fingers.size) release();
-      else if (quick && !pressed && opts().tapClick) click();
+      else if (quick && !pressed && opts().tapClick) pendingClick = setTimeout(() => { pendingClick = null; click(); }, TAP_WAIT);
       return;
     }
     release();
@@ -95,6 +119,6 @@ export function attachTrackpad(table, pad, opts) {
 
   return {
     refresh: place,
-    destroy() { cursor.remove(); removeEventListener('resize', place); removeEventListener('scroll', place); },
+    destroy() { clearTimeout(pendingClick); cursor.remove(); removeEventListener('resize', place); removeEventListener('scroll', place); },
   };
 }
