@@ -403,3 +403,10 @@ html[data-rank-colors][data-theme="dark"] .pl-card.is-next { background: #e6cf86
 .lab-stage:has(.pa-trackpad:not([hidden])) .lab-table { min-height: 0; }
 .pa-cursor { position: fixed; left: 0; top: 0; z-index: 70; width: 22px; height: 22px; margin: -11px 0 0 -11px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--brass); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35); pointer-events: none; }
 .pa-cursor.is-down { background: rgba(212, 173, 85, 0.5); }
+
+/* Trackpad in games (Settings → Play → Trackpad): under the board, above a bottom bar. */
+.pa-game > .pl-fc > .pa-trackpad { order: 1; position: static; margin-top: auto; height: 160px; }
+html[data-bar="bottom"] .pa-game > .pl-fc:has(> .pa-trackpad) > .pl-bar { margin-top: 0; }
+
+/* What's left in the stock: Spider's deals, Klondike's cards. */
+.pa-stock-count { position: absolute; right: -6px; bottom: -6px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: var(--felt-deep); color: var(--on-felt); box-shadow: 0 0 0 1px var(--felt-line) inset; font: 600 12px/22px var(--font-ui); text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }

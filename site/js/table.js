@@ -13,7 +13,8 @@ import { read, write, remove, formatTime } from './store.js';
 import { P, getSettings, setSettings, THEMES } from './boot.js';
 import { cascade } from './celebrate.js';
 import { statsGroup } from './stats-file.js';
-import { t, dsText, localize } from './strings.js';
+import { t, tp, dsText, localize } from './strings.js';
+import { attachTrackpad } from './trackpad.js';
 import { encode as encodeReplay } from './replay-code.js';
 import { MOTION, springEase, reduceMotion } from './motion.js';
 import { tune, labActive, labState, isLabPage } from './lab.js';
@@ -190,6 +191,23 @@ export function mountGame(host, o) {
 
   host.classList.add('pa-game');
 
+  // Setting "Trackpad": a pad under the table steers a cursor over it (site/js/trackpad.js). The pad
+  // element and its listeners live as long as the game; each render puts it back under the board.
+  const pad = o.noTrackpad ? null : document.createElement('div');
+  let trackpad = null;
+  if (pad) {
+    pad.className = 'pa-trackpad';
+    pad.setAttribute('aria-label', t('lab.trackpad.label'));
+    pad.appendChild(Object.assign(document.createElement('span'), { textContent: t('lab.trackpad.help') }));
+  }
+  function syncPad(table) {
+    const on = !!pad && !!getSettings().play.trackpad;
+    if (on) {
+      table.appendChild(pad);
+      if (!trackpad) trackpad = attachTrackpad(host, pad, () => ({ speed: tune('trackpad.speed'), tapClick: tune('trackpad.click') !== 'secondOnly' }));
+    } else if (trackpad) { trackpad.destroy(); trackpad = null; }
+  }
+
   // ---------- persistence ----------
   function now() { return elapsed + (runningSince ? performance.now() - runningSince : 0); }
   function save() {
@@ -339,7 +357,10 @@ export function mountGame(host, o) {
     if (s.play.nextCards && engine.nextCards !== false) markNextCards(table);
     markRanks(table);
     if (focusPid) host.querySelector(`[data-pile="${focusPid}"]`)?.focus({ preventScroll: true });
+    markStock(table);
+    syncPad(table);
     placeBoard();
+    trackpad?.refresh();
     animateFrom(rects, anim);
   }
 
@@ -353,14 +374,27 @@ export function mountGame(host, o) {
     if (!board) return;
     board.style.marginTop = '';
     if (getSettings().appearance.tablePosition !== 'low') return;
-    const bar = host.querySelector('.pl-bar');
+    // The board stops above whatever sits under it: the trackpad when it's on, else the bar.
+    const below = (pad && pad.isConnected ? pad : null) || host.querySelector('.pl-bar');
     const r = board.getBoundingClientRect();
-    const room = (bar ? bar.getBoundingClientRect().top : innerHeight) - 16 - r.bottom;
+    const room = (below ? below.getBoundingClientRect().top : innerHeight) - 16 - r.bottom;
     const want = innerHeight * LOW_TOP - r.top;
     const offset = Math.max(0, Math.min(want, room));
     if (offset > 0) board.style.marginTop = Math.round(offset) + 'px';
   }
   addEventListener('resize', placeBoard);
+
+  /** The stock shows what's left in it: Spider's deals, Klondike's cards. */
+  function markStock(table) {
+    if (!engine.zones.stock) return;
+    const pid = engine.zones.stock + '.0';
+    const el = table.querySelector(`[data-pile="${pid}"]`);
+    const n = engine.pile(state, pid).length;
+    if (!el || !n) return;
+    const count = engine.game === 'spider' ? Math.ceil(n / 10) : n;
+    el.appendChild(Object.assign(document.createElement('span'), { className: 'pa-stock-count', textContent: String(count) }));
+    el.setAttribute('aria-label', engine.game === 'spider' ? tp('table.dealsLeft', count) : tp('table.cardsLeft', count));
+  }
 
   /** Give each drawn card its identity (data-cid), so moves animate per card, face-down and doubled decks included. */
   function tagCards(table, shown) {
@@ -805,6 +839,7 @@ export function mountGame(host, o) {
       document.removeEventListener('visibilitychange', onVisibility);
       removeEventListener('pagehide', save);
       removeEventListener('resize', placeBoard);
+      trackpad?.destroy();
       host.replaceChildren();
     },
   };
