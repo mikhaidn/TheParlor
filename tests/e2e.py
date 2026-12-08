@@ -364,12 +364,13 @@ async def lab():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE+'lab/'); await board(pg)
         tabs = await pg.locator('.lab-tab').all_text_contents()
+        await pg.get_by_role('tab', name='Drag & motion').click()
         await pg.locator('#knob-drop_overshoot').fill('8')
         await pg.get_by_role('radio', name='Under finger').click()
         motion = await pg.evaluate("import('../js/motion.js').then(x => x.MOTION.dropOvershoot)")
         exp = json.loads(await pg.locator('#lab-export').input_value())
         print('lab tabs', tabs, '| overshoot', motion, '| export', exp)
-        assert tabs == ['Drag & motion', 'Theme & type', 'Flags'] and motion == 8
+        assert tabs == ['Controls', 'Drag & motion', 'Theme & type', 'Flags'] and motion == 8
         assert exp == {'app': 'parlor', 'lab': 1, 'overrides': {'drop.overshoot': 8, 'drop.rule': 'pointer'}}
         await pg.get_by_role('tab', name='Theme & type').click()
         await pg.get_by_label('felt colour', exact=True).fill('#2d6e8a')
@@ -467,7 +468,7 @@ async def trackpad():
         pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE+'lab/'); await board(pg)
-        await pg.get_by_role('tab', name='Flags').click()
+        await pg.get_by_role('tab', name='Controls').click()
         await pg.locator('.lab-group', has_text='Trackpad mode').get_by_role('radio', name='On', exact=True).click()
         await pg.locator('.pa-trackpad').wait_for()
         await pg.evaluate("scrollTo(0, 0)"); await pg.wait_for_timeout(100)
@@ -625,6 +626,21 @@ async def desk():
         print('recorded kinds', sorted(kinds))
         assert hov == 1 and m1 == '1' and m2 == '0' and size == 'large' and 'freecell' in pg.url
         assert {'MOVE', 'UNDO', 'right-click', 'gesture', 'pinch', 'wheel'} <= kinds and '# game parlor.rules.freecell · deal 617' in log
+        # Lab → Controls → Two fingers: Move the card. Point at a card, two-finger move, stop: it drops.
+        await pg.goto(BASE+'404.html')
+        await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'rec.mode':'on','desk.twoFinger':'drag'},tokens:{light:{},dark:{}},fonts:{}}))")
+        await pg.goto(BASE+'lab/'); await board(pg)
+        c = await pg.locator('.lab-table [data-pile="tableau.0"] > .pl-card').last.bounding_box()
+        cell = await pg.locator('.lab-table [data-pile="cell.0"]').bounding_box()
+        n0 = await pg.locator('.lab-table [data-pile="tableau.0"] > .pl-card').count()
+        await pg.mouse.move(c['x'] + 20, c['y'] + 12); await pg.wait_for_timeout(50)
+        dx = (cell['x'] + cell['width'] / 2) - (c['x'] + 20); dy = (cell['y'] + cell['height'] / 2) - (c['y'] + 12)
+        for i in range(10): await pg.mouse.wheel(-dx / 10, -dy / 10); await pg.wait_for_timeout(16)
+        ghost = await pg.locator('.pa-ghost').count()
+        await pg.wait_for_timeout(450); await settled(pg)
+        n1 = await pg.locator('.lab-table [data-pile="tableau.0"] > .pl-card').count()
+        print('two-finger drag: ghost while moving', ghost, '| column 1 cards', n0, '→', n1)
+        assert ghost == 1 and n1 < n0
         print('errors', errs); assert not errs
         await b.close()
 

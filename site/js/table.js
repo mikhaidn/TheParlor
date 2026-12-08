@@ -975,8 +975,9 @@ export function mountGame(host, o) {
     toast(t('table.noMoveForCard'));
     return false;
   }
-  host.addEventListener('pointermove', (e) => { lastType = e.pointerType; hover(e); });
-  host.addEventListener('pointerdown', (e) => { lastType = e.pointerType; clearHover(); if (e.pointerType === 'mouse' && locate(e.target)) host.style.cursor = 'grabbing'; }, true);
+  let mouseX = 0, mouseY = 0;
+  host.addEventListener('pointermove', (e) => { lastType = e.pointerType; if (e.pointerType === 'mouse') { mouseX = e.clientX; mouseY = e.clientY; } hover(e); });
+  host.addEventListener('pointerdown', (e) => { lastType = e.pointerType; if (sdrag) endScrollDrag('click'); clearHover(); if (e.pointerType === 'mouse' && locate(e.target)) host.style.cursor = 'grabbing'; }, true);
   host.addEventListener('pointerleave', clearHover);
   host.addEventListener('contextmenu', (e) => {
     const loc = locate(e.target);
@@ -994,6 +995,38 @@ export function mountGame(host, o) {
     press = null; // this press is the force click, not a tap
     bestMove(loc, 'force click');
   });
+  // Two-finger drag (Lab: Two fingers → Drag): with the pointer on a card, moving two fingers on the
+  // trackpad moves the card with them; it drops where it is when the fingers stop (desk.dropMs), or
+  // at once on a click. Natural scrolling reports finger movement reversed, so the card goes -delta.
+  let sdrag = null;
+  function startScrollDrag() {
+    if (press || won || selection) return false;
+    const under = document.elementsFromPoint(mouseX, mouseY).find((el) => host.contains(el));
+    const loc = under && locate(under);
+    if (!loc || loc.index < 0 || isStock(loc.pid) || !engine.canPickUp(state, loc.pid, loc.index)) return false;
+    press = { id: 'two-finger', x: mouseX, y: mouseY, loc, drag: null, canDrag: true };
+    if (!startDrag({ clientX: mouseX, clientY: mouseY })) { press = null; return false; }
+    clearHover();
+    sdrag = { x: mouseX, y: mouseY, timer: 0 };
+    note('gesture', `two-finger drag starts ${loc.pid}[${loc.index}]`);
+    return true;
+  }
+  function endScrollDrag(why) {
+    if (!sdrag) return;
+    clearTimeout(sdrag.timer);
+    sdrag = null;
+    note('gesture', `two-finger drag drops (${why})`);
+    try { if (press && press.drag) endDrag(); } finally { press = null; }
+  }
+  function scrollDrag(e) {
+    const k = tune('desk.dragSpeed') * (e.deltaMode === 1 ? 16 : 1);
+    sdrag.x = Math.max(0, Math.min(innerWidth, sdrag.x - e.deltaX * k));
+    sdrag.y = Math.max(0, Math.min(innerHeight, sdrag.y - e.deltaY * k));
+    moveDrag({ clientX: sdrag.x, clientY: sdrag.y });
+    clearTimeout(sdrag.timer);
+    sdrag.timer = setTimeout(() => endScrollDrag('fingers stopped'), tune('desk.dropMs'));
+  }
+
   // Two-finger swipe = wheel deltaX. One undo per swipe; momentum after it is ignored.
   // Pinch = wheel with ctrlKey (Safari also sends gesture events): card size, never page zoom.
   let swipe = null, pinch = null;
@@ -1019,8 +1052,11 @@ export function mountGame(host, o) {
       if (!pinch.done && Math.abs(pinch.acc) > PINCH) { pinch.done = true; stepSize(pinch.acc < 0 ? 1 : -1); }
       return;
     }
+    const two = tune('desk.twoFinger');
+    if (two === 'off') return;
+    if (two === 'drag' && (sdrag || (!swipe && startScrollDrag()))) { e.preventDefault(); scrollDrag(e); return; }
     const dir = tune('desk.swipe');
-    if (dir === 'off' || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
     e.preventDefault(); // no Back navigation from a sideways swipe on the table
     if (!swipe) swipe = { acc: 0, done: false };
     swipe.acc += e.deltaX;
