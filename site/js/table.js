@@ -111,10 +111,20 @@ export function openSettings(onChange) {
       // The panel doesn't show deck and table (the theme picker below sets them), so keep the current ones.
       const cur = getSettings().appearance;
       setSettings({ ...next, appearance: { ...next.appearance, deck: cur.deck, table: cur.table } });
+      syncHoverRows();
       onChange && onChange();
     },
     onClose: () => close(),
   });
+  // Hover wait and click key only matter while Hover to click is on (and the wait only when resting clicks).
+  function syncHoverRows() {
+    const m = getSettings().play.hoverClick;
+    const row = (k) => panel.querySelector('#pl-set-play-' + k)?.closest('.pl-set-row');
+    const wait = row('hoverWait'), key = row('hoverKey');
+    if (wait) wait.hidden = m !== 'on';
+    if (key) key.hidden = m === 'off';
+  }
+  syncHoverRows();
   const body = panel.querySelector('.pl-sheet-body');
   const first = body?.querySelector('.pl-set-group');
   if (first) first.after(themeGroup(onChange)); else body?.appendChild(themeGroup(onChange));

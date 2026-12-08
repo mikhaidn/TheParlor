@@ -729,6 +729,27 @@ async def dwell():
         }""")
         print('dwell with the on-screen trackpad: options', got)
         assert got > 0
+        # Shipped in Settings: no Lab at all. Wait and key rows show only while it's on; a real game
+        # (no LAB badge) opens a card's moves after the chosen wait.
+        await pg.evaluate("localStorage.removeItem('parlor.lab.v1'); localStorage.removeItem('parlor.game.freecell')")
+        await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)
+        await pg.get_by_role('button', name='Menu').click(); await pg.get_by_role('button', name='Settings').click()
+        rows = lambda: pg.evaluate("['hoverWait','hoverKey'].map((k) => !document.getElementById('pl-set-play-' + k).closest('.pl-set-row').hidden)")
+        off_rows = await rows()
+        await pg.locator('[aria-labelledby="pl-set-play-hoverClick"]').get_by_role('radio', name='Rest').click()
+        on_rows = await rows()
+        await pg.locator('[aria-labelledby="pl-set-play-hoverWait"]').get_by_role('radio', name='0.6 s').click()
+        saved = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.settings.v1')).play")
+        await pg.get_by_role('button', name='Done').click(); await settled(pg)
+        c = await pg.locator('[data-pile="tableau.0"] > .pl-card').last.bounding_box()
+        await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_timeout(300)
+        early = await pg.locator('.pa-dwell-pop').count()
+        await pg.wait_for_timeout(600)
+        late = await pg.locator('.pa-dwell-pop').count()
+        lab_badge = await pg.evaluate("(localStorage.getItem('parlor.lab.v1') || '').includes('dwell') ? 1 : 0")
+        print('dwell from Settings: rows off', off_rows, '| rows on', on_rows, '| saved', {k: saved.get(k) for k in ('hoverClick','hoverWait','hoverKey')}, '| popup at 0.3 s / 0.9 s', early, late, '| LAB badge', lab_badge)
+        assert off_rows == [False, False] and on_rows == [True, True] and saved['hoverClick'] == 'on' and saved['hoverWait'] == 600
+        assert early == 0 and late == 1 and lab_badge == 0
         print('errors', errs); assert not errs
         await b.close()
 
