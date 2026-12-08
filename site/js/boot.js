@@ -15,7 +15,8 @@ const RANK_COLORS = { key: 'rankColors', label: 'rankColors', type: 'toggle', de
 const WIN_ANIMATION = { key: 'winAnimation', label: 'winAnimation', type: 'toggle', def: true };
 // Low: the cards start mid-screen and the bar sits at the bottom (lying down, one-handed).
 const TABLE_POSITION = { key: 'tablePosition', label: 'tablePosition', type: 'choice', options: [['top', 'top'], ['low', 'low']], def: 'top' };
-const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
+const TRACKPAD = { key: 'trackpad', label: 'trackpad', type: 'toggle', def: false };
+const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['play', TRACKPAD, 'input'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
 for (const [group, row, after] of ADDED_ROWS) {
   const g = P.settings.schema.find((x) => x.id === group);
   if (g && !g.rows.some((r) => r.key === row.key)) {
@@ -83,7 +84,7 @@ export async function boot(root) {
   Object.assign(KLONDIKE.rows[0], { label: t('settingsRows.klondikeDraw'), help: t('settingsRows.klondikeDrawHelp'), options: [[1, t('settingsRows.drawOne')], [3, t('settingsRows.drawThree')]] });
   SPIDER.title = t('settingsRows.spiderGroup');
   Object.assign(SPIDER.rows[0], { label: t('settingsRows.spiderSuits'), help: t('settingsRows.spiderSuitsHelp') });
-  for (const row of [RANK_COLORS, WIN_ANIMATION]) { row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help'); }
+  for (const row of [RANK_COLORS, WIN_ANIMATION, TRACKPAD]) { row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help'); }
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => P.settings.apply(settings));
 
   await Promise.all(PACKS.map(async (f) => {

@@ -50,6 +50,7 @@ let game;
 const nextDeal = () => game.newDeal(randomDeal());
 game = mountGame(tableHost, {
   rulesId: 'parlor.rules.freecell', deal: randomDeal(), resume: false, restartInMenu: true,
+  noTrackpad: true, // the Lab has its own pad, driven by the Flags tab
   title: t('lab.sandbox'),
   onWin: () => { toast(t('lab.solved')); setTimeout(nextDeal, 900); },
   menu: () => [{ label: t('lab.newDeal'), onClick: nextDeal }],

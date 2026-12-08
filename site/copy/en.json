@@ -65,7 +65,9 @@
       "tableau": "Column {n}",
       "stock": "Stock",
       "waste": "Waste"
-    }
+    },
+    "dealsLeft": { "one": "Stock: {count} deal left", "other": "Stock: {count} deals left" },
+    "cardsLeft": { "one": "Stock: {count} card left", "other": "Stock: {count} cards left" }
   },
 
   "freecell": {
@@ -216,6 +218,8 @@
     "tablePositionHelp": "Low starts the cards mid-screen with the bar at the bottom, for playing lying down or one-handed.",
     "tableTop": "Top",
     "tableLow": "Low",
+    "trackpad": "Trackpad",
+    "trackpadHelp": "A pad under the table. One finger moves a cursor; tap, or tap a second finger, to click; hold a second finger to drag.",
     "klondikeGroup": "Klondike",
     "klondikeDraw": "Draw",
     "klondikeDrawHelp": "Starts with your next game.",
