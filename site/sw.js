@@ -2,7 +2,7 @@
    The asset list and BUILD below are written by tools/build.mjs — run it after changing files. */
 
 // <build>
-const BUILD = "a41b847";
+const BUILD = "071962b";
 const ASSETS = [
   "./",
   "./daily/",
