@@ -429,3 +429,7 @@ html[data-bar="bottom"] .pa-game > .pl-fc:has(> .pa-trackpad) > .pl-bar { margin
 .pa-sheet-done { justify-content: stretch; }
 .pa-sheet-done .pl-btn { flex: 1; }
 body:has(.pl-scrim) .pa-cursor { display: none; } /* a sheet is open: the cursor only steers the table */
+
+/* Cards going home by themselves: flying copies (flyHome() in table.js). */
+.pa-flying { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+.pa-flying .pl-card { position: absolute; margin: 0; box-shadow: 0 0 0 1px var(--card-edge) inset, var(--shadow-card); will-change: transform; }

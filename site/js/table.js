@@ -310,6 +310,7 @@ export function mountGame(host, o) {
     const autoCount = homeOrder.size;
     const stagger = autoCount > 1 ? Math.min(MOTION.autoStagger, MOTION.autoCascadeMax / (autoCount - 1)) : 0;
     const lead = anim.dragged ? MOTION.dropMs * 0.5 : MOTION.tapMs * 0.5;
+    const flown = anim.autoCards && anim.autoCards.length && anim.autoCards.every((c) => c.single) && flyHome(rects, anim, lead);
     host.querySelectorAll('.pl-board .pl-card[data-cid]').forEach((el) => {
       const label = el.dataset.cid;
       const before = rects.get(label) || (anim.srcPile ? rects.get('pile:' + anim.srcPile) : null);
@@ -322,6 +323,8 @@ export function mountGame(host, o) {
       if (anim.dragged && anim.dragged.has(label)) {
         from += ` rotate(${(MOTION.restTilt + (anim.tilt || 0)).toFixed(2)}deg)`;
         timing = { duration: MOTION.dropMs, easing: springEase(MOTION.dropOvershoot) };
+      } else if (pile.startsWith(fz) && flown) {
+        return; // its flying copy shows the way home
       } else if (pile.startsWith(fz) && homeOrder.has(pile)) {
         timing = { duration: MOTION.autoMs, easing: MOTION.autoEase, delay: lead + homeOrder.get(pile) * stagger, fill: 'backwards' };
       } else if (anim.kind === 'undo') {
@@ -457,6 +460,59 @@ export function mountGame(host, o) {
     el.setAttribute('aria-label', engine.game === 'spider' ? tp('table.dealsLeft', count) : tp('table.cardsLeft', count));
   }
 
+  const cidOf = (c) => c.id || cardId(c);
+
+  /**
+   * Cards that went home by themselves fly there one after another. Each foundation draws only its
+   * top card, so a run like A♠ 2♠ 3♠ would show just the 3♠ moving: instead each card gets a
+   * flying copy from where it was to its foundation, landing in order on a copy of what the
+   * foundation showed before. Any new render (the next tap) drops the copies at once.
+   */
+  function flyHome(rects, anim, lead) {
+    const list = anim.autoCards;
+    const layer = document.createElement('div');
+    layer.className = 'pa-flying';
+    layer.setAttribute('aria-hidden', 'true');
+    const dest = new Map(), real = [];
+    for (const pid of new Set(list.map((c) => c.to))) {
+      const el = host.querySelector(`[data-pile="${pid}"]`);
+      if (!el) return false;
+      dest.set(pid, el.getBoundingClientRect());
+      real.push(el);
+    }
+    const copy = (card, r) => {
+      const el = P.PlayingCard({ rank: card.rank, suit: card.suit });
+      el.dataset.rank = card.rank;
+      el.style.setProperty('--card-width', r.width + 'px');
+      el.style.left = r.left + 'px'; el.style.top = r.top + 'px';
+      layer.appendChild(el);
+      return el;
+    };
+    for (const [pid, r] of dest) { const base = anim.baseTops.get(pid); if (base) copy(base, r); }
+    const stagger = list.length > 1 ? Math.min(MOTION.autoStagger, MOTION.autoCascadeMax / (list.length - 1)) : 0;
+    const flights = [];
+    list.forEach((c, i) => {
+      const to = dest.get(c.to), from = rects.get(c.cid) || to;
+      const el = copy(c.card, to);
+      flights.push(el.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'none' }],
+        { duration: MOTION.autoMs, easing: MOTION.autoEase, delay: lead + i * stagger, fill: 'both' }));
+    });
+    host.appendChild(layer);
+    real.forEach((el) => { el.style.visibility = 'hidden'; });
+    Promise.all(flights.map((f) => f.finished.catch(() => {}))).then(() => {
+      real.forEach((el) => { el.style.visibility = ''; });
+      layer.remove();
+    });
+    return true;
+  }
+  /** How long the cards going home take to land, after the move that set them off. */
+  function homeTime(anim) {
+    const n = (anim.autoCards || []).length;
+    if (!n) return 0;
+    const stagger = n > 1 ? Math.min(MOTION.autoStagger, MOTION.autoCascadeMax / (n - 1)) : 0;
+    return (anim.dragged ? MOTION.dropMs : MOTION.tapMs) * 0.5 + stagger * (n - 1) + MOTION.autoMs;
+  }
+
   /** Give each drawn card its identity (data-cid), so moves animate per card, face-down and doubled decks included. */
   function tagCards(table, shown) {
     eachCard(table, shown, (el, c) => { el.dataset.cid = c.id || cardId(c); });
@@ -505,10 +561,18 @@ export function mountGame(host, o) {
     log.push({ m: [m.from, m.index, m.to] });
     moves.push({ from: m.from, index: m.index, to: m.to });
     state = engine.apply(state, m);
+    // Cards going home by themselves: remember each one and what each foundation showed before,
+    // so every card can be seen flying home in turn (flyHome), not just each foundation's last.
+    const fz = engine.zones.foundation;
+    const baseTops = new Map(state[fz].map((p, i) => [`${fz}.${i}`, p.length ? p[p.length - 1] : null]));
+    const autoCards = [];
     for (let a = engine.nextAuto(state, mode); a; a = engine.nextAuto(state, mode)) {
+      const run = engine.pile(state, a.from).slice(a.index);
+      autoCards.push({ card: run[run.length - 1], cid: cidOf(run[run.length - 1]), to: null, single: run.length === 1 });
       moves.push(a); autos.push(a); state = engine.apply(state, a);
+      autoCards[autoCards.length - 1].to = a.to;
     }
-    anim = { ...anim, autos };
+    anim = { ...anim, autos, autoCards, baseTops };
     selection = null; clearHint();
     if (navigator.vibrate && !document.documentElement.classList.contains('pl-reduce-motion')) try { navigator.vibrate(8); } catch { /* ignore */ }
     if (engine.isWon(state)) return finish(rects, anim);
@@ -627,8 +691,7 @@ export function mountGame(host, o) {
     save();
     render(rects, anim);
     // Let the last cards land before the win screen.
-    const n = new Set((anim.autos || []).map((a) => a.to)).size;
-    const landing = n > 1 ? Math.min(MOTION.autoCascadeMax, MOTION.autoStagger * (n - 1)) + MOTION.autoMs + MOTION.dropMs * 0.5 : 0;
+    const landing = homeTime(anim);
     setTimeout(async () => {
       // The win cascade (site/js/celebrate.js), then the win screen.
       if (rects && !reduceMotion() && getSettings().appearance.winAnimation !== false) {
