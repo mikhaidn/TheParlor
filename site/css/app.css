@@ -433,3 +433,7 @@ body:has(.pl-scrim) .pa-cursor { display: none; } /* a sheet is open: the cursor
 /* Cards going home by themselves: flying copies (flyHome() in table.js). */
 .pa-flying { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
 .pa-flying .pl-card { position: absolute; margin: 0; box-shadow: 0 0 0 1px var(--card-edge) inset, var(--shadow-card); will-change: transform; }
+
+/* Squared piles (stackedLayout() in table.js): the top two cards sit exactly on top of each other. */
+.pl-board > .pl-zone-foundation.pl-pile > .pl-card + .pl-card,
+.pl-board > .pl-zone-foundation.pl-pile > .pl-card.pl-down + .pl-card { margin-top: calc(-1 * var(--pl-h)); }

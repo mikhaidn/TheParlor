@@ -9,7 +9,7 @@ import { createEngine, cardId } from './engine.js';
 import { readHeader, decode, walk, noteOf } from './replay-code.js';
 import { dailyNumber, dealFor, dateOf, formatDate, records, markWatched, summary, shareGrid } from './daily.js';
 import { formatTime } from './store.js';
-import { markRanks } from './table.js';
+import { markRanks, stackedLayout, topTwo } from './table.js';
 import { t, tp, dsText, localize } from './strings.js';
 import { MOTION, springEase, reduceMotion } from './motion.js';
 
@@ -228,7 +228,7 @@ function viewer(view, data, code, ctx) {
     const s = {};
     for (const k of Object.keys(st.state)) s[k] = st.state[k].map((p) => p.slice());
     const fz = engine.zones.foundation;
-    s[fz] = s[fz].map((p) => (p.length ? [p[p.length - 1]] : []));
+    s[fz] = s[fz].map(topTwo); // squared: the card underneath stays drawn while the top one moves
     if (st.kind === 'move') {
       const [z, i] = st.move.to.split('.');
       const dst = s[z][+i];
@@ -284,7 +284,7 @@ function viewer(view, data, code, ctx) {
     ui.step = Math.max(0, Math.min(max, ui.step));
     const st = L[ui.step];
     const table = P.FreeCellTable({
-      layout: engine.rules.layout,
+      layout: stackedLayout(engine.rules.layout),
       state: display(st),
       hint: st.kind === 'move' ? st.move.to : null,
       leftHanded: settings.play.leftHanded,
