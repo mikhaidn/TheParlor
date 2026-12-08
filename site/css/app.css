@@ -467,3 +467,6 @@ html:has(.pa-game) { overscroll-behavior-x: none; } /* a sideways swipe on a tab
 .pa-dwell-opt.is-best { background: var(--brass); border-color: var(--brass); color: #2a2110; }
 .pa-dwell-opt:hover { box-shadow: 0 0 0 2px var(--focus-chrome); }
 .pa-dwell-target { box-shadow: 0 0 0 2px #e8c35a, 0 0 14px 3px rgba(232, 195, 90, 0.75) !important; }
+
+/* Settings rows the app hides (Hover wait / Click key while Hover to click is off). */
+.pl-set-row[hidden] { display: none; }

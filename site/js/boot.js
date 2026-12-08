@@ -18,7 +18,12 @@ const WIN_ANIMATION = { key: 'winAnimation', label: 'winAnimation', type: 'toggl
 // Low: the cards start mid-screen and the bar sits at the bottom (lying down, one-handed).
 const TABLE_POSITION = { key: 'tablePosition', label: 'tablePosition', type: 'choice', options: [['top', 'top'], ['low', 'low']], def: 'top' };
 const TRACKPAD = { key: 'trackpad', label: 'trackpad', type: 'toggle', def: false };
-const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['play', TRACKPAD, 'input'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
+// Hover to click (dwell.js): rest the pointer to click, or hover and press the click key. The wait and
+// key rows only show while it's on (table.js → openSettings).
+const HOVER_CLICK = { key: 'hoverClick', label: 'hoverClick', type: 'choice', options: [['off', 'off'], ['on', 'on'], ['key', 'key']], def: 'off' };
+const HOVER_WAIT = { key: 'hoverWait', label: 'hoverWait', type: 'choice', options: [[600, '600'], [900, '900'], [1500, '1500'], [2500, '2500']], def: 900 };
+const HOVER_KEY = { key: 'hoverKey', label: 'hoverKey', type: 'choice', options: [['space', 'space'], ['enter', 'enter'], ['f', 'f'], ['none', 'none']], def: 'space' };
+const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['play', TRACKPAD, 'input'], ['play', HOVER_CLICK, 'trackpad'], ['play', HOVER_WAIT, 'hoverClick'], ['play', HOVER_KEY, 'hoverWait'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
 for (const [group, row, after] of ADDED_ROWS) {
   const g = P.settings.schema.find((x) => x.id === group);
   if (g && !g.rows.some((r) => r.key === row.key)) {
@@ -86,6 +91,10 @@ export async function boot(root) {
   Object.assign(KLONDIKE.rows[0], { label: t('settingsRows.klondikeDraw'), help: t('settingsRows.klondikeDrawHelp'), options: [[1, t('settingsRows.drawOne')], [3, t('settingsRows.drawThree')]] });
   SPIDER.title = t('settingsRows.spiderGroup');
   Object.assign(SPIDER.rows[0], { label: t('settingsRows.spiderSuits'), help: t('settingsRows.spiderSuitsHelp') });
+  for (const row of [HOVER_CLICK, HOVER_WAIT, HOVER_KEY]) {
+    row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help');
+    row.options = row.options.map(([v]) => [v, t(`settingsRows.${row.key}_${v}`)]);
+  }
   for (const row of [RANK_COLORS, WIN_ANIMATION, TRACKPAD]) { row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help'); }
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => P.settings.apply(settings));
 
@@ -97,7 +106,7 @@ export async function boot(root) {
   }));
   applyAll(); // again, now that pack decks/tables exist
   if (recorderOn()) showRecorder();
-  initDwell(); // hover to click: idle until Lab → Controls turns it on
+  initDwell(() => settings.play); // hover to click: idle until Settings → Hover to click turns it on
 
   initPWA(root);
   track('page_view', {

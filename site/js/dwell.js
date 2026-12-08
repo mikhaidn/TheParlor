@@ -1,16 +1,26 @@
-// Hover to click ("dwell", Lab → Controls → Hover to click): rest a mouse or trackpad pointer on
+// Hover to click ("dwell", Settings → Play → Hover to click; Lab → Controls overrides it): rest a mouse or trackpad pointer on
 // something and it's clicked after a set time, with a brass ring filling around the pointer. Buttons
 // (the game bar, menus, sheets, the home screen) are clicked; a game table registers its own handler
 // for cards (a popup of the card's moves, see table.js). After firing, the same thing won't fire
 // again until the pointer has left it. Touch and keyboard are never affected.
 
-import { tune } from './lab.js';
+import { labActive, labState } from './lab.js';
 import { note } from './recorder.js';
 
 const resolvers = []; // (el, x, y) → { key, fire } | null, tried in order before the default
 let ring = null, cur = null, timer = 0, firedKey = '', hovering = null;
 
 // Modes: on = rest to click (and the key clicks at once); key = hover, then press the key; off.
+let play = () => ({});
+// Settings decide; a Lab value wins while Lab applies (always on /lab/), so tinkering there still works.
+const FROM = { 'dwell.mode': ['hoverClick', 'off'], 'dwell.ms': ['hoverWait', 900], 'dwell.key': ['hoverKey', 'space'] };
+function tune(key) {
+  const s = labState();
+  if (labActive(s) && key in s.v) return s.v[key];
+  const [k, def] = FROM[key];
+  const v = play()[k];
+  return v === undefined ? def : v;
+}
 const mode = () => tune('dwell.mode');
 export const dwellOn = () => mode() !== 'off';
 const KEYS = { space: ' ', enter: 'Enter', f: 'f' };
@@ -51,7 +61,8 @@ function reset() { clearTimeout(timer); timer = 0; cur = null; hideRing(); }
 
 let started = false;
 /** Listen once per page; every move checks the knob, so turning it on or off applies at once. */
-export function initDwell() {
+export function initDwell(getPlay) {
+  if (getPlay) play = getPlay;
   if (started) return;
   started = true;
   addEventListener('pointermove', (e) => {
