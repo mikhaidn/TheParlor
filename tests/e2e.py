@@ -494,23 +494,26 @@ async def trackpad():
         await pg.evaluate(helpers)
         # Aim at the bottom card of the first column, then a second-finger tap.
         tgt = await pg.evaluate("(() => { const c = [...document.querySelectorAll('[data-pile=\"tableau.0\"] > .pl-card')].pop().getBoundingClientRect(); return { x: c.left + 10, y: c.top + 8 }; })()")
+        n0 = await pg.evaluate("(() => document.querySelectorAll('[data-pile=\"tableau.0\"] > .pl-card').length)()")
         await pg.evaluate("(t) => { __tp.down(1); __tp.steer(t.x, t.y); __tp.down(2); __tp.up(2); }", tgt)
         selected = await pg.locator('[data-pile="tableau.0"] .pl-card.is-selected').count()
         cell = await pg.evaluate("(() => { const c = document.querySelector('[data-pile=\"cell.0\"]').getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.top + c.height / 2 }; })()")
         await pg.evaluate("(t) => { __tp.steer(t.x, t.y); __tp.down(2); __tp.up(2); }", cell); await settled(pg)
-        in_cell = await pg.locator('[data-pile="cell.0"].pl-card').count()
-        print('trackpad: selected', selected, '| moved to free cell', in_cell)
-        assert selected == 1 and in_cell == 1
+        # The card left its column (an ace or two goes straight on home from the cell, so count the column).
+        n1 = await pg.evaluate("(() => document.querySelectorAll('[data-pile=\"tableau.0\"] > .pl-card').length)()")
+        print('trackpad: selected', selected, '| column 1 cards', n0, '→', n1)
+        assert selected == 1 and n1 < n0
         # Drag: hold the second finger on the next column's bottom card, steer to cell 1, lift.
         tgt = await pg.evaluate("(() => { const c = [...document.querySelectorAll('[data-pile=\"tableau.1\"] > .pl-card')].pop().getBoundingClientRect(); return { x: c.left + 10, y: c.top + 8 }; })()")
         cell1 = await pg.evaluate("(() => { const c = document.querySelector('[data-pile=\"cell.1\"]').getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.top + c.height / 2 }; })()")
+        m0 = await pg.evaluate("(() => document.querySelectorAll('[data-pile=\"tableau.1\"] > .pl-card').length)()")
         await pg.evaluate("(t) => { __tp.steer(t.x, t.y); __tp.down(2); }", tgt)
         await pg.evaluate("(t) => __tp.steer(t.x, t.y)", cell1)
         ghost = await pg.locator('.pa-ghost').count()
         await pg.evaluate("() => { __tp.up(2); __tp.up(1); }"); await settled(pg)
-        in_cell1 = await pg.locator('[data-pile="cell.1"].pl-card').count()
-        print('trackpad drag: ghost while dragging', ghost, '| dropped in cell 2', in_cell1)
-        assert ghost == 1 and in_cell1 == 1
+        m1 = await pg.evaluate("(() => document.querySelectorAll('[data-pile=\"tableau.1\"] > .pl-card').length)()")
+        print('trackpad drag: ghost while dragging', ghost, '| column 2 cards', m0, '→', m1)
+        assert ghost == 1 and m1 < m0
         print('errors', errs); assert not errs
         await b.close()
 
