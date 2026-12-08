@@ -222,7 +222,7 @@
     "tableTop": "Top",
     "tableLow": "Low",
     "trackpad": "Trackpad",
-    "trackpadHelp": "A pad under the table. One finger moves a cursor; tap, or tap a second finger, to click; hold a second finger to drag.",
+    "trackpadHelp": "A pad under the table. One finger moves a cursor; tap to click; tap, then touch and hold to drag (or hold a second finger).",
     "klondikeGroup": "Klondike",
     "klondikeDraw": "Draw",
     "klondikeDrawHelp": "Starts with your next game.",
@@ -643,7 +643,7 @@
       "lift": "Tilt = resting tilt + sideways speed × momentum, capped at max. It springs back as you slow down.",
       "drop": "A dragged card springs into place, overshooting before it settles.",
       "auto": "One after another and smooth, never springy.",
-      "trackpad": "Try it on a phone: a pad appears under the sandbox table. One finger moves the brass cursor; tap (or tap a second finger) to click a card or pile; hold a second finger and move the first to drag. Sandbox only for now."
+      "trackpad": "Try it on a phone: a pad appears under the sandbox table. One finger moves the brass cursor; tap (or tap a second finger) to click a card or pile; tap, then touch and hold to drag, or hold a second finger and move the first. Sandbox only for now."
     },
     "knob": {
       "drag_threshold": "Drag threshold",
@@ -726,7 +726,7 @@
     "importBad": "That isn’t a Lab export.",
     "trackpad": {
       "label": "Trackpad",
-      "help": "One finger moves · tap or second-finger tap clicks · hold a second finger to drag"
+      "help": "One finger moves · tap to click · tap, then touch and hold to drag"
     }
   }
 }
