@@ -18,7 +18,7 @@ export const MOTION = {
   tapMs: 180,            // tap / keyboard moves and everything else that shifts
   autoMs: 280,           // a card going home by itself
   autoEase: 'cubic-bezier(0.45, 0, 0.25, 1)',
-  autoStagger: 90,       // ms between cards going home
+  autoStagger: 120,      // ms between cards going home (each card flies in turn: flyHome() in table.js)
   autoCascadeMax: 1400,  // a long run of cards going home never takes longer than this to start
   undoMs: 240,
 };
