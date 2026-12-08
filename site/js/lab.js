@@ -47,6 +47,10 @@ export const TUNABLES = [
   { group: 'desk', key: 'desk.dragSpeed', def: 1, min: 0.3, max: 3, step: 0.1, unit: 'x' },
   { group: 'desk', key: 'desk.dropMs', def: 220, min: 80, max: 800, step: 20, unit: 'ms' },
   { group: 'desk', key: 'desk.pinch', def: 'cards', options: ['cards', 'off'] },
+  // Hover to click (site/js/dwell.js): rest the pointer to click; resting on a card lists its moves.
+  { group: 'dwell', key: 'dwell.mode', def: 'off', options: ['off', 'on', 'key'] },
+  { group: 'dwell', key: 'dwell.ms', def: 900, min: 300, max: 3000, step: 100, unit: 'ms' },
+  { group: 'dwell', key: 'dwell.key', def: 'space', options: ['space', 'enter', 'f', 'none'] },
   // The input recorder (site/js/recorder.js): its pill shows on every page while this is on.
   { group: 'recorder', key: 'rec.mode', def: 'off', options: ['off', 'on'] },
 ];

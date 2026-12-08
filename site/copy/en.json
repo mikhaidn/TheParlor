@@ -532,6 +532,17 @@
     "notThisDeal": "This replay doesn’t match its deal, so it can’t be shown."
   },
 
+  "dwell": {
+    "canGo": "{card} can go",
+    "none": "No moves for this card",
+    "home": "Home",
+    "cell": "Free cell",
+    "empty": "Empty column",
+    "on": "On {card}",
+    "pair": "Pair with {card}",
+    "play": "Play it"
+  },
+
   "games": {
     "klondike": "Klondike",
     "spider": "Spider",
@@ -643,7 +654,8 @@
       "layout": "Layout",
       "trackpad": "Trackpad mode",
       "desk": "Trackpad & mouse",
-      "recorder": "Input recorder"
+      "recorder": "Input recorder",
+      "dwell": "Hover to click"
     },
     "groupNote": {
       "lift": "Tilt = resting tilt + sideways speed × momentum, capped at max. It springs back as you slow down.",
@@ -651,7 +663,8 @@
       "auto": "One after another and smooth, never springy.",
       "trackpad": "Try it on a phone: a pad appears under the sandbox table. One finger moves the brass cursor; tap (or tap a second finger) to click a card or pile; tap, then touch and hold to drag, or hold a second finger and move the first. Sandbox only for now.",
       "desk": "For a Mac trackpad or a mouse, in every game. Hover outlines what you’d pick up. A two-finger click, or a Force Click in Safari, plays that card to its best spot. Two fingers: Swipe to undo (fingers right, like Back; flip it if it fires the wrong way), or Move the card: point at a card and move two fingers, and it drops when they stop or when you click; on empty felt a swipe still undoes. Pinch steps the card size.",
-      "recorder": "Shows a Rec pill on every page. Start, play, tap Mark to note what you expected, then Copy and paste the log into chat. It records your clicks, drags, swipes, pinches and keys next to what the game did, plus the deal and moves. Nothing leaves this device."
+      "recorder": "Shows a Rec pill on every page. Start, play, tap Mark to note what you expected, then Copy and paste the log into chat. It records your clicks, drags, swipes, pinches and keys next to what the game did, plus the deal and moves. Nothing leaves this device.",
+      "dwell": "For a mouse, a trackpad or the on-screen trackpad: rest the pointer and it clicks for you while a ring fills, or press the click key to click at once. On a card it opens a list of where that card can go; pick a choice the same way to make the move. On a button (Undo, Hint, Menu, anything in a sheet) it presses it. Key only: no timer, just hover and press the key. To use it in your games, turn on Apply to my games."
     },
     "knob": {
       "drag_threshold": "Drag threshold",
@@ -679,7 +692,10 @@
       "desk_dragSpeed": "Two-finger drag speed",
       "desk_dropMs": "Drop after fingers stop",
       "desk_pinch": "Pinch",
-      "rec_mode": "Record inputs"
+      "rec_mode": "Record inputs",
+      "dwell_mode": "Hover to click",
+      "dwell_ms": "Hover time",
+      "dwell_key": "Click key"
     },
     "option": {
       "overlap": "Most overlap",
@@ -699,7 +715,12 @@
       "right": "Fingers right",
       "left": "Fingers left",
       "undo": "Swipe to undo",
-      "drag": "Move the card"
+      "drag": "Move the card",
+      "key": "Key only",
+      "space": "Space",
+      "enter": "Enter",
+      "f": "F",
+      "none": "None"
     },
     "unit": {
       "px": "{v} px",

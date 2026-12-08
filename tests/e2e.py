@@ -653,7 +653,63 @@ async def desk():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk}
+async def dwell():
+    # Hover to click (Lab → Controls): rest on a card → its moves; rest on a move → made; rest on
+    # Undo → pressed. Then the same with the on-screen trackpad's cursor.
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':1280,'height':800})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'404.html')
+        await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'dwell.mode':'on','dwell.ms':300},tokens:{light:{},dark:{}},fonts:{}}))")
+        await pg.goto(BASE+'lab/'); await board(pg)
+        moves = lambda: pg.locator('.lab-table .pl-stat-value').nth(1).text_content()
+        c = await pg.locator('.lab-table [data-pile="tableau.0"] > .pl-card').last.bounding_box()
+        await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_timeout(500)
+        opts = await pg.locator('.pa-dwell-pop .pa-dwell-opt').all_text_contents()
+        o = await pg.locator('.pa-dwell-pop .pa-dwell-opt').first.bounding_box()
+        await pg.mouse.move(o['x'] + 20, o['y'] + o['height'] / 2, steps=3); await pg.wait_for_timeout(500); await settled(pg)
+        m1 = await moves()
+        u = await pg.locator('.lab-table button', has_text='Undo').bounding_box()
+        await pg.mouse.move(u['x'] + 10, u['y'] + 10, steps=3); await pg.wait_for_timeout(500); await settled(pg)
+        m2 = await moves()
+        print('dwell: options', opts, '| moves after resting on the first', m1, '| after resting on Undo', m2)
+        assert opts and int(m1) >= 1 and m2 == '0' and await pg.locator('.pa-dwell-pop').count() == 0  # (a card sent home can set off auto-moves)
+        # The click key: hover, press Space, no waiting (dwell time set long so only the key can fire).
+        await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'dwell.mode':'key'},tokens:{light:{},dark:{}},fonts:{}}))")
+        await pg.goto(BASE+'lab/'); await board(pg)
+        c = await pg.locator('.lab-table [data-pile="tableau.2"] > .pl-card').last.bounding_box()
+        await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_timeout(100)
+        before = await pg.locator('.pa-dwell-pop').count()
+        await pg.keyboard.press(' '); await pg.wait_for_timeout(50)
+        o = await pg.locator('.pa-dwell-pop .pa-dwell-opt').first.bounding_box()
+        await pg.mouse.move(o['x'] + 20, o['y'] + o['height'] / 2, steps=3); await pg.keyboard.press(' '); await settled(pg)
+        mk = await moves()
+        print('click key: popup before Space', before, '| moves after Space on a choice', mk)
+        assert before == 0 and int(mk) >= 1
+        # The on-screen trackpad's cursor hovers too: rest it on a card and the moves pop up.
+        await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'dwell.mode':'on','dwell.ms':300,'trackpad.mode':'on'},tokens:{light:{},dark:{}},fonts:{}}))")
+        await pg.goto(BASE+'lab/'); await board(pg); await pg.locator('.pa-trackpad').wait_for()
+        await pg.mouse.move(5, 5)
+        got = await pg.evaluate("""async () => {
+          const pad = document.querySelector('.pa-trackpad'), r = pad.getBoundingClientRect();
+          let fx = r.left + 40, fy = r.top + 40;
+          const ev = (ty) => pad.dispatchEvent(new PointerEvent(ty, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', clientX: fx, clientY: fy, isPrimary: true }));
+          const cur = () => { const m = /translate\\(([-\\d.]+)px, ([-\\d.]+)px\\)/.exec(document.querySelector('.pa-cursor').style.transform); return { x: +m[1], y: +m[2] }; };
+          const c = [...document.querySelectorAll('.lab-table [data-pile="tableau.1"] > .pl-card')].pop().getBoundingClientRect();
+          ev('pointerdown');
+          for (let n = 0; n < 40; n++) { const p = cur(), dx = c.left + 12 - p.x, dy = c.top + 10 - p.y; if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) break; fx += dx / 4.4; fy += dy / 4.4; ev('pointermove'); }
+          await new Promise((r) => setTimeout(r, 500));
+          const n = document.querySelectorAll('.pa-dwell-pop .pa-dwell-opt').length;
+          ev('pointerup');
+          return n;
+        }""")
+        print('dwell with the on-screen trackpad: options', got)
+        assert got > 0
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

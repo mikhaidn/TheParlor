@@ -4,6 +4,7 @@ import { track } from './analytics.js';
 import { loadCopy, localizeDesignSystem, t } from './strings.js';
 import { applyLab, recorderOn } from './lab.js';
 import { showRecorder } from './recorder.js';
+import { initDwell } from './dwell.js';
 
 export const P = window.Parlor;
 
@@ -96,6 +97,7 @@ export async function boot(root) {
   }));
   applyAll(); // again, now that pack decks/tables exist
   if (recorderOn()) showRecorder();
+  initDwell(); // hover to click: idle until Lab → Controls turns it on
 
   initPWA(root);
   track('page_view', {
