@@ -771,7 +771,40 @@ async def dwell():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell}
+async def sound():
+    # Settings → Sound: the switch shows Volume and plays a preview; moves, a refused tap, a hint and
+    # undo each play their slot (sound.js keeps the last slots played; headless audio is silent).
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'freecell/?deal=1'); await board(pg)
+        heard = lambda: pg.evaluate("import('../js/sound.js').then(x => x.heardSounds())")
+        await pg.get_by_role('button', name='Menu').click()
+        await pg.get_by_role('button', name='Settings').click()
+        vol = pg.locator('#pl-set-sound-volume').locator('xpath=ancestor::*[contains(@class,"pl-set-row")][1]')
+        hidden_before = await vol.is_hidden()
+        await pg.get_by_role('switch', name='Sound').click()
+        shown_after = await vol.is_visible()
+        await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
+        await pg.locator('[data-pile="tableau.0"] > .pl-card').first.click(); await pg.wait_for_timeout(300)
+        await pg.locator('[data-pile="tableau.0"] > .pl-card').last.click()
+        await pg.locator('[data-pile="cell.0"]').click(); await settled(pg)
+        await pg.keyboard.press('h'); await pg.wait_for_timeout(100)
+        await pg.keyboard.press('u'); await settled(pg)
+        got = await heard()
+        print('sound: volume hidden while off', hidden_before, '| shown when on', shown_after, '| heard', got)
+        assert hidden_before and shown_after
+        assert got[0] == 'home' and all(x in got for x in ['nope', 'pick', 'place', 'hint', 'undo'])
+        # Off again: nothing more plays.
+        n = len(got)
+        await pg.evaluate("import('../js/boot.js').then(b => { const s = b.getSettings(); b.setSettings({ ...s, sound: { ...s.sound, on: false } }); })")
+        await pg.keyboard.press('h'); await pg.wait_for_timeout(100)
+        assert len(await heard()) == n
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

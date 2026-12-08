@@ -5,6 +5,7 @@ import { loadCopy, localizeDesignSystem, t } from './strings.js';
 import { applyLab, recorderOn } from './lab.js';
 import { showRecorder } from './recorder.js';
 import { initDwell } from './dwell.js';
+import { configureSound, sound } from './sound.js';
 
 export const P = window.Parlor;
 
@@ -37,6 +38,17 @@ const KLONDIKE = { id: 'klondike', title: 'klondike', rows: [{ key: 'draw', labe
 const SPIDER = { id: 'spider', title: 'spider', rows: [{ key: 'suits', label: 'suits', type: 'choice', options: [[1, '1'], [2, '2'], [4, '4']], def: 1 }] };
 for (const g of [KLONDIKE, SPIDER]) if (!P.settings.schema.some((x) => x.id === g.id)) P.settings.schema.push(g);
 
+// Sound (site/js/sound.js): its own group, right after Appearance. Off until the player turns it on;
+// Volume only shows while it's on (table.js → openSettings).
+const SOUND = { id: 'sound', title: 'sound', rows: [
+  { key: 'on', label: 'on', type: 'toggle', def: false },
+  { key: 'volume', label: 'volume', type: 'choice', options: [[1, '1'], [2, '2'], [3, '3']], def: 2 },
+] };
+if (!P.settings.schema.some((x) => x.id === SOUND.id)) {
+  const at = P.settings.schema.findIndex((x) => x.id === 'appearance');
+  P.settings.schema.splice(at < 0 ? P.settings.schema.length : at + 1, 0, SOUND);
+}
+
 // Theme packs (decks and felts) and the Baker's Game ruleset. Everything is free for now: there's no
 // store or achievement record yet to check ownership against (design/system/content-model.md).
 const PACKS = ['parchment.pack.json', 'midnight.pack.json', 'gilded.pack.json', 'bakers-game.pack.json'];
@@ -57,9 +69,13 @@ let settings = P.settings.load();
 export function getSettings() { return settings; }
 
 export function setSettings(next) {
+  const was = settings.sound || {};
   settings = P.settings.validate(next).settings;
+  const now = settings.sound || {};
   P.settings.save(settings);
   applyAll();
+  // Turning sound on or changing the volume plays a card going home, so the player hears the level.
+  if (now.on && (!was.on || now.volume !== was.volume)) sound('home', { rank: 8 });
   return settings;
 }
 
@@ -70,6 +86,7 @@ function applyAll() {
   document.documentElement.setAttribute('data-bar', low || settings.appearance.barPosition === 'bottom' ? 'bottom' : 'top');
   document.documentElement.setAttribute('data-table-pos', low ? 'low' : 'top');
   document.documentElement.toggleAttribute('data-rank-colors', !!settings.appearance.rankColors);
+  configureSound(settings.sound);
 }
 
 /**
@@ -91,6 +108,9 @@ export async function boot(root) {
   Object.assign(KLONDIKE.rows[0], { label: t('settingsRows.klondikeDraw'), help: t('settingsRows.klondikeDrawHelp'), options: [[1, t('settingsRows.drawOne')], [3, t('settingsRows.drawThree')]] });
   SPIDER.title = t('settingsRows.spiderGroup');
   Object.assign(SPIDER.rows[0], { label: t('settingsRows.spiderSuits'), help: t('settingsRows.spiderSuitsHelp') });
+  SOUND.title = t('settingsRows.soundGroup');
+  Object.assign(SOUND.rows[0], { label: t('settingsRows.soundOn'), help: t('settingsRows.soundOnHelp') });
+  Object.assign(SOUND.rows[1], { label: t('settingsRows.soundVolume'), options: [[1, t('settingsRows.volumeQuiet')], [2, t('settingsRows.volumeMedium')], [3, t('settingsRows.volumeLoud')]] });
   for (const row of [HOVER_CLICK, HOVER_WAIT, HOVER_KEY]) {
     row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help');
     row.options = row.options.map(([v]) => [v, t(`settingsRows.${row.key}_${v}`)]);

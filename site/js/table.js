@@ -12,6 +12,7 @@ import { createEngine, rankN, cardId } from './engine.js';
 import { read, write, remove, formatTime } from './store.js';
 import { P, getSettings, setSettings, THEMES } from './boot.js';
 import { cascade } from './celebrate.js';
+import { sound } from './sound.js';
 import { statsGroup } from './stats-file.js';
 import { t, tp, dsText, localize } from './strings.js';
 import { attachTrackpad } from './trackpad.js';
@@ -123,6 +124,8 @@ export function openSettings(onChange) {
     const wait = row('hoverWait'), key = row('hoverKey');
     if (wait) wait.hidden = m !== 'on';
     if (key) key.hidden = m === 'off';
+    const vol = panel.querySelector('#pl-set-sound-volume')?.closest('.pl-set-row');
+    if (vol) vol.hidden = !getSettings().sound?.on;
   }
   syncHoverRows();
   const body = panel.querySelector('.pl-sheet-body');
@@ -593,6 +596,24 @@ export function mountGame(host, o) {
   }
 
   // ---------- moves ----------
+  /** The sounds of a move (site/js/sound.js): the card landing, then each card going home as it lands. */
+  function moveSounds(m, anim) {
+    const zone = (pid) => pid.split('.')[0];
+    const fz = engine.zones.foundation, stock = engine.zones.stock;
+    const rankOf = (c) => (c ? rankN(c.rank) : 1);
+    const lead = anim.dragged ? 0 : MOTION.tapMs * 0.6;
+    if (stock && zone(m.from) === stock) sound(zone(m.to) === engine.zones.tableau ? 'deal' : 'draw');
+    else if (stock && zone(m.to) === stock) sound('shuffle');
+    else if (zone(m.to) === fz) sound('home', { rank: rankOf(engine.pile(state, m.to).at(-1)), delay: lead });
+    else sound('place', { delay: lead });
+    const n = anim.autoCards.length;
+    const stagger = n > 1 ? Math.min(MOTION.autoStagger, MOTION.autoCascadeMax / (n - 1)) : 0;
+    const start = (anim.dragged ? MOTION.dropMs : MOTION.tapMs) * 0.5;
+    anim.autoCards.forEach((c, i) => sound('home', { rank: rankOf(c.card), delay: start + i * stagger + MOTION.autoMs * 0.85 }));
+  }
+  /** A move that isn't allowed: say why, with a soft "no". */
+  function refuse(text) { sound('nope'); toast(text); }
+
   function commit(m, preRects, anim = {}) {
     note('MOVE', `${m.from}[${m.index}] → ${m.to}${anim.why ? ' (' + anim.why + ')' : ''}`);
     const rects = preRects || snapshotRects();
@@ -617,6 +638,7 @@ export function mountGame(host, o) {
     }
     anim = { ...anim, autos, autoCards, baseTops };
     selection = null; clearHint();
+    moveSounds(m, anim);
     if (navigator.vibrate && !document.documentElement.classList.contains('pl-reduce-motion')) try { navigator.vibrate(8); } catch { /* ignore */ }
     if (engine.isWon(state)) return finish(rects, anim);
     save();
@@ -666,6 +688,7 @@ export function mountGame(host, o) {
     undos++;
     log.push('u');
     note('UNDO', `${moves.length} moves left`);
+    sound('undo');
     const rects = snapshotRects();
     state = engine.replay(deal, moves).state;
     selection = null; clearHint();
@@ -679,6 +702,7 @@ export function mountGame(host, o) {
     restarts.push(moves);
     moves = [];
     log.push('r');
+    sound('shuffle');
     state = engine.initial(deal);
     selection = null; clearHint();
     save(); render(rects, { kind: 'undo' });
@@ -713,6 +737,7 @@ export function mountGame(host, o) {
     // Rotate through hints on repeated presses.
     const i = hint ? (list.findIndex((m) => m.from === hint.from && m.to === hint.to && m.index === hint.index) + 1) % list.length : 0;
     hint = list[i]; selection = null;
+    sound('hint');
     render();
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => { hint = null; render(); }, 3000);
@@ -745,6 +770,7 @@ export function mountGame(host, o) {
     // Let the last cards land before the win screen.
     const landing = homeTime(anim);
     setTimeout(async () => {
+      sound('win');
       // The win cascade (site/js/celebrate.js), then the win screen.
       if (rects && !reduceMotion() && getSettings().appearance.winAnimation !== false) {
         const fz = engine.zones.foundation;
@@ -762,6 +788,7 @@ export function mountGame(host, o) {
     deal = n; moves = []; undos = 0; elapsed = 0; won = false; selection = null; clearHint();
     log = []; restarts = []; mode0 = mode = null;
     state = engine.initial(deal);
+    sound('shuffle');
     save(); render();
   }
 
@@ -922,7 +949,7 @@ export function mountGame(host, o) {
     if (engine.tapMove && !selection && loc.index >= 0) {
       const m = engine.tapMove(state, loc.pid);
       if (m && m.from) { clearHint(); lastTap = { t: 0, pid: null }; commit(m); return; }
-      if (engine.tapOnly) { toast(m && m.reasonKey ? t(m.reasonKey) : t('table.cantMove')); return; }
+      if (engine.tapOnly) { refuse(m && m.reasonKey ? t(m.reasonKey) : t('table.cantMove')); return; }
     }
     const at = performance.now();
     const dbl = at - lastTap.t < tune('tap.doubleMs') && lastTap.pid === loc.pid;
@@ -936,12 +963,12 @@ export function mountGame(host, o) {
       const r = tryMove(selection.pile, selection.index, loc.pid, selection.flex);
       if (r.ok) { lastTap = { t: 0, pid: null }; return; }
       if (loc.index >= 0 && engine.canPickUp(state, loc.pid, loc.index)) { selection = { pile: loc.pid, index: loc.index }; render(); }
-      toast(reasonText(r));
+      refuse(reasonText(r));
       return;
     }
     if (loc.index < 0) return;
-    if (engine.canPickUp(state, loc.pid, loc.index)) { selection = { pile: loc.pid, index: loc.index }; render(); }
-    else toast(loc.pid.startsWith(engine.zones.foundation) ? t('table.foundationLocked') : t('table.notARun'));
+    if (engine.canPickUp(state, loc.pid, loc.index)) { selection = { pile: loc.pid, index: loc.index }; sound('pick'); render(); }
+    else refuse(loc.pid.startsWith(engine.zones.foundation) ? t('table.foundationLocked') : t('table.notARun'));
   }
 
   function startDrag(e) {
@@ -956,6 +983,7 @@ export function mountGame(host, o) {
     ghost.style.left = cr.left - br.left + 'px';
     ghost.style.top = cr.top - br.top + 'px';
     cards.forEach((c) => { const k = c.cloneNode(true); k.classList.remove('is-selected', 'is-run', 'is-hint'); k.classList.add('is-lifted'); ghost.appendChild(k); c.style.visibility = 'hidden'; });
+    sound('pick');
     // Tilt pivots around the finger.
     ghost.style.transformOrigin = `${press.x - cr.left}px ${press.y - cr.top}px`;
     board.appendChild(ghost);
@@ -1032,7 +1060,7 @@ export function mountGame(host, o) {
         commit({ from, index, to: r.to }, rects, anim);
         return;
       }
-      toast(reasonText(r));
+      refuse(reasonText(r));
     }
     render(rects, anim); // springs back to where it came from
   }
@@ -1250,7 +1278,7 @@ export function mountGame(host, o) {
     if (selection) {
       if (selection.pile === pid) { selection = null; render(); return; }
       const r = tryMove(selection.pile, selection.index, pid, selection.flex);
-      if (!r.ok) toast(reasonText(r));
+      if (!r.ok) refuse(reasonText(r));
       return;
     }
     if (!p.length) return;
