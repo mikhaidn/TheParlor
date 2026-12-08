@@ -7,8 +7,10 @@
 @font-face { font-family: 'Instrument Sans'; font-weight: 600; font-display: swap; src: url(../fonts/instrument-sans-latin-600-normal.woff2) format('woff2'); }
 
 *, *::before, *::after { box-sizing: border-box; }
-/* The notch / Dynamic Island: content starts a little below the status-bar inset, not flush with it. */
-:root { --pa-safe-top: calc(env(safe-area-inset-top, 0px) + var(--space-2)); }
+/* The notch / Dynamic Island. Recent iOS blurs a band of the page under the status bar that runs
+   ~30px past the safe-area inset, so content starts 36px below the inset. The min() term is 1px only
+   when there is a top inset, so desktops, landscape and older phones keep their usual spacing. */
+:root { --pa-safe-top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 1px) * 36); }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font: 400 15px/22px var(--font-ui); color: var(--ink); background: var(--surface); -webkit-tap-highlight-color: transparent; }
 body.on-felt { background: var(--felt); color: var(--on-felt); overscroll-behavior: none; }
@@ -22,6 +24,9 @@ a { color: inherit; }
 /* Sheets never slide under the notch / Dynamic Island or the home indicator. */
 .pl-scrim { padding: max(var(--space-4), var(--pa-safe-top)) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left)); }
 .pa-game .pl-board { position: relative; }
+/* Setting: Game bar at the bottom. The board stays below the status bar; the bar sits over the home indicator. */
+html[data-bar="bottom"] .pa-game > .pl-fc > .pl-bar { order: 2; margin-top: auto; }
+html[data-bar="bottom"] .pr-board .pl-fc > .pl-bar { order: 2; }
 .pa-game .pl-card { touch-action: none; cursor: grab; }
 .pa-game [data-pile] { outline: none; border-radius: var(--radius-card); }
 .pa-game [data-pile]:focus-visible { box-shadow: 0 0 0 2px var(--felt), 0 0 0 4px var(--focus-felt); }
