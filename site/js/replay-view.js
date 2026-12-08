@@ -9,6 +9,7 @@ import { createEngine, cardId } from './engine.js';
 import { readHeader, decode, walk, noteOf } from './replay-code.js';
 import { dailyNumber, dealFor, dateOf, formatDate, records, markWatched, summary, shareGrid } from './daily.js';
 import { formatTime } from './store.js';
+import { markRanks } from './table.js';
 import { t, tp, dsText, localize } from './strings.js';
 import { MOTION, springEase, reduceMotion } from './motion.js';
 
@@ -297,6 +298,7 @@ function viewer(view, data, code, ctx) {
     });
     boardHost.replaceChildren(table);
     localize(table);
+    markRanks(table);
     if (rects) animate(rects, anim);
     stepEl.textContent = t('replay.step', { n: ui.step, total: max });
     noteEl.textContent = st.note || t('replay.start');

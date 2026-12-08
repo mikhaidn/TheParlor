@@ -9,9 +9,7 @@
   },
   "description": "Navy felt, a gold-dotted back and rounded cards for late games.",
   "price": {
-    "type": "paid",
-    "sku": "parlor.pack.midnight",
-    "display": "$1.99"
+    "type": "free"
   },
   "preview": {
     "deck": "parlor.deck.midnight",

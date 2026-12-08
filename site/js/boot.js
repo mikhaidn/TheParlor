@@ -11,7 +11,9 @@ export const P = window.Parlor;
 const NEXT_CARDS = { key: 'nextCards', label: 'nextCards', type: 'toggle', def: false };
 // Game bar at the top or the bottom of the table (like a phone browser's address bar).
 const BAR_POSITION = { key: 'barPosition', label: 'barPosition', type: 'choice', options: [['top', 'top'], ['bottom', 'bottom']], def: 'top' };
-const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['appearance', BAR_POSITION, 'cardSize']];
+const RANK_COLORS = { key: 'rankColors', label: 'rankColors', type: 'toggle', def: false };
+const WIN_ANIMATION = { key: 'winAnimation', label: 'winAnimation', type: 'toggle', def: true };
+const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['appearance', BAR_POSITION, 'cardSize'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
 for (const [group, row, after] of ADDED_ROWS) {
   const g = P.settings.schema.find((x) => x.id === group);
   if (g && !g.rows.some((r) => r.key === row.key)) {
@@ -20,9 +22,17 @@ for (const [group, row, after] of ADDED_ROWS) {
   }
 }
 
-// Packs anyone can use. Paid and earned packs need an ownership check (store or
-// achievements) before they're registered — see design/system/content-model.md.
-const FREE_PACKS = ['parchment.pack.json', 'bakers-game.pack.json'];
+// Theme packs (decks and felts) and the Baker's Game ruleset. Everything is free for now: there's no
+// store or achievement record yet to check ownership against (design/system/content-model.md).
+const PACKS = ['parchment.pack.json', 'midnight.pack.json', 'gilded.pack.json', 'bakers-game.pack.json'];
+
+/** Theme packs offered in Settings: a deck and a felt that go together. */
+export const THEMES = [
+  { id: 'classic', deck: 'parlor.deck.classic', table: 'parlor.table.baize' },
+  { id: 'parchment', deck: 'parlor.deck.parchment', table: 'parlor.table.baize' },
+  { id: 'midnight', deck: 'parlor.deck.midnight', table: 'parlor.table.midnight' },
+  { id: 'gilded', deck: 'parlor.deck.gilded', table: 'parlor.table.baize' },
+];
 
 // Parlor Lab values (site/js/lab.js): ?lab=1 / ?lab=0, motion numbers, CSS overrides.
 applyLab();
@@ -42,6 +52,7 @@ export function setSettings(next) {
 function applyAll() {
   P.settings.apply(settings);
   document.documentElement.setAttribute('data-bar', settings.appearance.barPosition === 'bottom' ? 'bottom' : 'top');
+  document.documentElement.toggleAttribute('data-rank-colors', !!settings.appearance.rankColors);
 }
 
 /**
@@ -56,9 +67,10 @@ export async function boot(root) {
   BAR_POSITION.label = t('settingsRows.barPosition');
   BAR_POSITION.help = t('settingsRows.barPositionHelp');
   BAR_POSITION.options = [['top', t('settingsRows.barTop')], ['bottom', t('settingsRows.barBottom')]];
+  for (const row of [RANK_COLORS, WIN_ANIMATION]) { row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help'); }
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => P.settings.apply(settings));
 
-  await Promise.all(FREE_PACKS.map(async (f) => {
+  await Promise.all(PACKS.map(async (f) => {
     try {
       const res = await fetch(root + 'content/packs/' + f);
       if (res.ok) P.defs.register(await res.json());

@@ -356,3 +356,38 @@ html[data-bar="bottom"] .pr-board .pl-fc > .pl-bar { order: 2; }
 .lab-ghost-dark { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 600 14px/20px var(--font-ui); cursor: pointer; }
 .lab-code { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 0; background: #1d1f1e; color: #f4efe3; font: 400 12px/18px ui-monospace, 'SFMono-Regular', Menlo, monospace; resize: vertical; }
 .pa-lab-link { font-weight: 600; letter-spacing: 0.08em; }
+
+/* ---------- Setting: Rank colors ----------
+   Every face-up card gets a tint by rank, ace to king, around the colour wheel (red → magenta).
+   Each tint keeps both suit colours at 4.5:1 or better. data-rank is set by markRanks() in table.js. */
+html[data-rank-colors] { --pa-rank-A: #facfcf; --pa-rank-2: #f7d2b8; --pa-rank-3: #f5e7a3; --pa-rank-4: #e0f5a3; --pa-rank-5: #bef5a3; --pa-rank-6: #a3f5aa; --pa-rank-7: #a3f5cc; --pa-rank-8: #a3f5ee; --pa-rank-9: #b3e0f7; --pa-rank-10: #cdd8f9; --pa-rank-J: #dcd6fa; --pa-rank-Q: #e9d1fa; --pa-rank-K: #f9caf9; }
+html[data-rank-colors][data-theme="dark"] { --pa-rank-A: #f1c6c6; --pa-rank-2: #eccab1; --pa-rank-3: #ebe0ad; --pa-rank-4: #dbebad; --pa-rank-5: #c2ebad; --pa-rank-6: #adebb3; --pa-rank-7: #adebcc; --pa-rank-8: #adebe5; --pa-rank-9: #add6eb; --pa-rank-10: #c4cff0; --pa-rank-J: #d2ccf2; --pa-rank-Q: #e0c8f1; --pa-rank-K: #f0c2f0; }
+html[data-rank-colors] .pl-card[data-rank="A"] { background: var(--pa-rank-A); }
+html[data-rank-colors] .pl-card[data-rank="2"] { background: var(--pa-rank-2); }
+html[data-rank-colors] .pl-card[data-rank="3"] { background: var(--pa-rank-3); }
+html[data-rank-colors] .pl-card[data-rank="4"] { background: var(--pa-rank-4); }
+html[data-rank-colors] .pl-card[data-rank="5"] { background: var(--pa-rank-5); }
+html[data-rank-colors] .pl-card[data-rank="6"] { background: var(--pa-rank-6); }
+html[data-rank-colors] .pl-card[data-rank="7"] { background: var(--pa-rank-7); }
+html[data-rank-colors] .pl-card[data-rank="8"] { background: var(--pa-rank-8); }
+html[data-rank-colors] .pl-card[data-rank="9"] { background: var(--pa-rank-9); }
+html[data-rank-colors] .pl-card[data-rank="10"] { background: var(--pa-rank-10); }
+html[data-rank-colors] .pl-card[data-rank="J"] { background: var(--pa-rank-J); }
+html[data-rank-colors] .pl-card[data-rank="Q"] { background: var(--pa-rank-Q); }
+html[data-rank-colors] .pl-card[data-rank="K"] { background: var(--pa-rank-K); }
+html[data-rank-colors] .pl-card.is-next { background: #f7e3a1; }
+html[data-rank-colors][data-theme="dark"] .pl-card.is-next { background: #e6cf86; }
+
+/* ---------- the win cascade (site/js/celebrate.js) ---------- */
+.pa-cascade { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
+.pa-cascade .pl-card { position: absolute; margin: 0; box-shadow: 0 0 0 1px var(--card-edge) inset, var(--shadow-card); will-change: transform, opacity; }
+
+/* ---------- Settings: theme packs ---------- */
+.pa-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
+.pa-theme { display: flex; flex-direction: column; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); overflow: hidden; cursor: pointer; text-align: left; font: inherit; }
+.pa-theme:focus-visible { outline: 2px solid var(--focus-chrome); outline-offset: 2px; }
+.pa-theme[aria-pressed="true"] { border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass); }
+.pa-theme-art { display: flex; justify-content: center; gap: 6px; padding: 12px 8px; background: var(--felt); }
+.pa-theme-art .pl-card { box-shadow: 0 0 0 1px var(--card-edge) inset, var(--shadow-card); }
+.pa-theme-name { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: 8px 10px; font: 600 14px/18px var(--font-ui); }
+.pa-theme-check { color: var(--brass); font-weight: 600; }

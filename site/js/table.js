@@ -10,7 +10,8 @@
 
 import { createEngine, rankN } from './engine.js';
 import { read, write, remove, formatTime } from './store.js';
-import { P, getSettings, setSettings } from './boot.js';
+import { P, getSettings, setSettings, THEMES } from './boot.js';
+import { cascade } from './celebrate.js';
 import { statsGroup } from './stats-file.js';
 import { t, dsText, localize } from './strings.js';
 import { encode as encodeReplay } from './replay-code.js';
@@ -76,11 +77,69 @@ export function openSettings(onChange) {
   let close;
   const panel = P.SettingsPanel({
     settings: getSettings(),
-    onChange: (next) => { setSettings(next); onChange && onChange(); },
+    onChange: (next) => {
+      // The panel doesn't show deck and table (the theme picker below sets them), so keep the current ones.
+      const cur = getSettings().appearance;
+      setSettings({ ...next, appearance: { ...next.appearance, deck: cur.deck, table: cur.table } });
+      onChange && onChange();
+    },
     onClose: () => close(),
   });
-  panel.querySelector('.pl-sheet-body')?.appendChild(statsGroup(P));
+  const body = panel.querySelector('.pl-sheet-body');
+  const first = body?.querySelector('.pl-set-group');
+  if (first) first.after(themeGroup(onChange)); else body?.appendChild(themeGroup(onChange));
+  body?.appendChild(statsGroup(P));
   close = P.openSheet(panel);
+}
+
+/** Settings → Theme packs: one tap dresses the cards and the felt. */
+function themeGroup(onChange) {
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const group = el('div', 'pl-set-group pa-theme-group');
+  group.appendChild(el('h3', 'pl-h3', t('settingsRows.themesTitle')));
+  group.appendChild(el('p', 'pl-set-help', t('settingsRows.themesHelp')));
+  const grid = el('div', 'pa-themes');
+  const buttons = [];
+  const mark = () => {
+    const a = getSettings().appearance;
+    buttons.forEach(({ b, th, check }) => {
+      const on = a.deck === th.deck && a.table === th.table;
+      b.setAttribute('aria-pressed', String(on));
+      check.textContent = on ? t('settingsRows.themeInUse') : '';
+    });
+  };
+  for (const th of THEMES) {
+    if (!P.defs.get(th.deck) || !P.defs.get(th.table)) continue;
+    const b = el('button', 'pa-theme'); b.type = 'button';
+    const art = el('span', 'pa-theme-art');
+    art.append(P.PlayingCard({ rank: 'A', suit: 'spades', size: 40 }), P.PlayingCard({ rank: 'K', suit: 'hearts', size: 40 }), P.PlayingCard({ faceDown: true, size: 40 }));
+    P.defs.use(art, { deck: th.deck, table: th.table });
+    art.setAttribute('aria-hidden', 'true');
+    const name = el('span', 'pa-theme-name', t('settingsRows.theme.' + th.id));
+    const check = el('span', 'pa-theme-check');
+    name.appendChild(check);
+    b.append(art, name);
+    b.addEventListener('click', () => {
+      const s = getSettings();
+      setSettings({ ...s, appearance: { ...s.appearance, deck: th.deck, table: th.table } });
+      mark();
+      onChange && onChange();
+    });
+    buttons.push({ b, th, check });
+    grid.appendChild(b);
+  }
+  mark();
+  group.appendChild(grid);
+  return group;
+}
+
+/** Setting "Rank colors": every face-up card gets data-rank, which app.css tints (ace to king). */
+export function markRanks(root) {
+  if (!document.documentElement.hasAttribute('data-rank-colors')) return;
+  root.querySelectorAll('.pl-card:not(.pl-down)').forEach((el) => {
+    const r = el.querySelector('.pl-rank');
+    if (r) el.dataset.rank = r.textContent.trim();
+  });
 }
 
 export function openRules(game = 'freecell') {
@@ -250,6 +309,7 @@ export function mountGame(host, o) {
       if (!el.getAttribute('aria-label')) { const [z, i] = el.dataset.pile.split('.'); el.setAttribute('aria-label', t('table.pile.' + z, { n: +i + 1 })); }
     });
     if (s.play.nextCards) markNextCards(table);
+    markRanks(table);
     if (focusPid) host.querySelector(`[data-pile="${focusPid}"]`)?.focus({ preventScroll: true });
     animateFrom(rects, anim);
   }
@@ -409,8 +469,16 @@ export function mountGame(host, o) {
     render(rects, anim);
     // Let the last cards land before the win screen.
     const n = new Set((anim.autos || []).map((a) => a.to)).size;
-    const cascade = n > 1 ? Math.min(MOTION.autoCascadeMax, MOTION.autoStagger * (n - 1)) + MOTION.autoMs + MOTION.dropMs * 0.5 : 0;
-    setTimeout(() => o.onWin && o.onWin(result), rects ? Math.max(450, reduceMotion() ? 0 : cascade + 150) : 0);
+    const landing = n > 1 ? Math.min(MOTION.autoCascadeMax, MOTION.autoStagger * (n - 1)) + MOTION.autoMs + MOTION.dropMs * 0.5 : 0;
+    setTimeout(async () => {
+      // The win cascade (site/js/celebrate.js), then the win screen.
+      if (rects && !reduceMotion() && getSettings().appearance.winAnimation !== false) {
+        const fz = engine.zones.foundation;
+        const piles = state[fz].map((p, i) => ({ pid: `${fz}.${i}`, suit: engine.foundationFace ? engine.foundationFace(p).suit : p[p.length - 1]?.suit, count: p.length })).filter((f) => f.count);
+        try { await cascade(host, piles); } catch { /* the win screen still opens */ }
+      }
+      o.onWin && o.onWin(result);
+    }, rects ? Math.max(450, reduceMotion() ? 0 : landing + 150) : 0);
   }
 
   function newDeal(n, rulesId) {
@@ -447,9 +515,9 @@ export function mountGame(host, o) {
   }
 
   function tap(loc) {
-    const t = performance.now();
-    const dbl = t - lastTap.t < tune('tap.doubleMs') && lastTap.pid === loc.pid;
-    lastTap = { t, pid: loc.pid };
+    const at = performance.now();
+    const dbl = at - lastTap.t < tune('tap.doubleMs') && lastTap.pid === loc.pid;
+    lastTap = { t: at, pid: loc.pid };
     clearHint();
     if (dbl && loc.index >= 0) {
       if (sendHome(loc.pid)) { lastTap = { t: 0, pid: null }; return; }
