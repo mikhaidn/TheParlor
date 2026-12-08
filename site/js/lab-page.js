@@ -7,7 +7,8 @@ import { mountGame, toast } from './table.js';
 import { randomDeal } from './engine.js';
 import { copyText } from './share.js';
 import { t, tp } from './strings.js';
-import { TUNABLES, GROUPS, TOKENS, FONTS, labState, setLab, resetLab, applyLab, exportLab, importLab, overrideCount, contrast, tunable } from './lab.js';
+import { TUNABLES, GROUPS, TOKENS, FONTS, labState, setLab, resetLab, applyLab, exportLab, importLab, overrideCount, contrast, tunable, tune } from './lab.js';
+import { attachTrackpad } from './trackpad.js';
 
 await boot('../');
 
@@ -56,7 +57,17 @@ game = mountGame(tableHost, {
 const sample = h('div', { class: 'lab-sample', 'aria-hidden': 'true' },
   h('div', {}, h('span', { class: 'pa-label' }, t('lab.sample.label')), h('b', {}, t('lab.sample.value')), h('span', { class: 'lab-sample-note' }, t('lab.sample.note'))),
   h('span', { class: 'pa-btn pa-btn-primary' }, t('lab.sample.button')));
-stage.append(h('p', { class: 'lab-stage-help' }, t('lab.sandboxHelp')), tableHost, sample);
+// Trackpad mode (Flags tab): a pad under the table that steers a cursor over it (site/js/trackpad.js).
+const pad = h('div', { class: 'pa-trackpad', 'aria-label': t('lab.trackpad.label') }, h('span', {}, t('lab.trackpad.help')));
+let trackpad = null;
+function syncTrackpad() {
+  const on = tune('trackpad.mode') === 'on';
+  pad.hidden = !on;
+  if (on && !trackpad) trackpad = attachTrackpad(tableHost, pad, () => ({ speed: tune('trackpad.speed'), tapClick: tune('trackpad.click') !== 'secondOnly' }));
+  else if (!on && trackpad) { trackpad.destroy(); trackpad = null; }
+  trackpad?.refresh();
+}
+stage.append(h('p', { class: 'lab-stage-help' }, t('lab.sandboxHelp')), tableHost, pad, sample);
 
 // ---------- header ----------
 const countEl = h('span', { class: 'lab-count' });
@@ -86,6 +97,7 @@ function refresh() {
   applyToggle.setValue(s.apply);
   const out = document.getElementById('lab-export');
   if (out) out.value = exportLab(s);
+  syncTrackpad();
 }
 
 // ---------- knobs ----------
@@ -184,7 +196,11 @@ function themePanel() {
 }
 
 function flagsPanel() {
-  return [h('section', { class: 'lab-group' }, h('h3', {}, t('lab.tabs.flags')), h('p', { class: 'lab-note' }, t('lab.flagsHelp')), knobRow(tunable('share.format')))];
+  return [
+    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.tabs.flags')), h('p', { class: 'lab-note' }, t('lab.flagsHelp')), knobRow(tunable('share.format'))),
+    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.trackpad')), h('p', { class: 'lab-note' }, t('lab.groupNote.trackpad')),
+      TUNABLES.filter((k) => k.group === 'trackpad').map(knobRow)),
+  ];
 }
 
 // ---------- export / import ----------

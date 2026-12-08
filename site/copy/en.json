@@ -590,12 +590,14 @@
       "drop": "Drop · after a drag",
       "auto": "Auto-play · cards going home by themselves",
       "other": "Other moves",
-      "layout": "Layout"
+      "layout": "Layout",
+      "trackpad": "Trackpad mode"
     },
     "groupNote": {
       "lift": "Tilt = resting tilt + sideways speed × momentum, capped at max. It springs back as you slow down.",
       "drop": "A dragged card springs into place, overshooting before it settles.",
-      "auto": "One after another and smooth, never springy."
+      "auto": "One after another and smooth, never springy.",
+      "trackpad": "Try it on a phone: a pad appears under the sandbox table. One finger moves the brass cursor; tap (or tap a second finger) to click a card or pile; hold a second finger and move the first to drag. Sandbox only for now."
     },
     "knob": {
       "drag_threshold": "Drag threshold",
@@ -611,7 +613,10 @@
       "tap_ms": "Tap and keyboard moves",
       "undo_ms": "Undo and restart",
       "card_fan": "Fan offset",
-      "share_format": "Share text"
+      "share_format": "Share text",
+      "trackpad_mode": "Trackpad",
+      "trackpad_speed": "Cursor speed",
+      "trackpad_click": "Click with"
     },
     "option": {
       "overlap": "Most overlap",
@@ -621,13 +626,18 @@
       "linear": "Linear",
       "squares": "Squares",
       "bars": "Bars",
-      "short": "One line"
+      "short": "One line",
+      "off": "Off",
+      "on": "On",
+      "tapOrSecond": "Tap or second finger",
+      "secondOnly": "Second finger only"
     },
     "unit": {
       "px": "{v} px",
       "ms": "{v} ms",
       "deg": "{v}°",
-      "pct": "{v}%"
+      "pct": "{v}%",
+      "x": "{v}×"
     },
     "themeLabel": "Theme",
     "themeDay": "Day",
@@ -667,6 +677,10 @@
       "one": "Imported 1 change.",
       "other": "Imported {count} changes."
     },
-    "importBad": "That isn’t a Lab export."
+    "importBad": "That isn’t a Lab export.",
+    "trackpad": {
+      "label": "Trackpad",
+      "help": "One finger moves · tap or second-finger tap clicks · hold a second finger to drag"
+    }
   }
 }

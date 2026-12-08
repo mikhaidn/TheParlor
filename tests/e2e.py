@@ -459,7 +459,62 @@ async def solitaire():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire}
+async def trackpad():
+    # Parlor Lab → Trackpad mode: a pad under the sandbox table steers a cursor. Two-finger tap
+    # clicks (pick up a card, drop it on a free cell); holding the second finger drags.
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'lab/'); await board(pg)
+        await pg.get_by_role('tab', name='Flags').click()
+        await pg.get_by_role('radio', name='On', exact=True).click()
+        await pg.locator('.pa-trackpad').wait_for()
+        await pg.evaluate("scrollTo(0, 0)"); await pg.wait_for_timeout(100)
+        await pg.evaluate("document.querySelector('.lab-table').scrollIntoView({ block: 'start' })"); await pg.wait_for_timeout(100)
+        helpers = r"""
+          window.__tp = (() => {
+            const pad = document.querySelector('.pa-trackpad'), r = pad.getBoundingClientRect();
+            const at = { 1: { x: r.left + 40, y: r.top + 40 }, 2: { x: r.left + 120, y: r.top + 60 } };
+            const ev = (type, id) => pad.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', clientX: at[id].x, clientY: at[id].y, isPrimary: id === 1 }));
+            const cur = () => { const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(document.querySelector('.pa-cursor').style.transform); return { x: +m[1], y: +m[2] }; };
+            return {
+              down: (id) => ev('pointerdown', id), up: (id) => ev('pointerup', id),
+              steer(tx, ty, steps = 6) {   // move finger 1 until the cursor sits on (tx, ty)
+                for (let n = 0; n < 40; n++) {
+                  const c = cur(), dx = tx - c.x, dy = ty - c.y;
+                  if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) return true;
+                  at[1].x += dx / 2.2 / 2; at[1].y += dy / 2.2 / 2; ev('pointermove', 1);
+                }
+                return false;
+              },
+              cur,
+            };
+          })();"""
+        await pg.evaluate(helpers)
+        # Aim at the bottom card of the first column, then a second-finger tap.
+        tgt = await pg.evaluate("(() => { const c = [...document.querySelectorAll('[data-pile=\"tableau.0\"] > .pl-card')].pop().getBoundingClientRect(); return { x: c.left + 10, y: c.top + 8 }; })()")
+        await pg.evaluate("(t) => { __tp.down(1); __tp.steer(t.x, t.y); __tp.down(2); __tp.up(2); }", tgt)
+        selected = await pg.locator('[data-pile="tableau.0"] .pl-card.is-selected').count()
+        cell = await pg.evaluate("(() => { const c = document.querySelector('[data-pile=\"cell.0\"]').getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.top + c.height / 2 }; })()")
+        await pg.evaluate("(t) => { __tp.steer(t.x, t.y); __tp.down(2); __tp.up(2); }", cell); await settled(pg)
+        in_cell = await pg.locator('[data-pile="cell.0"].pl-card').count()
+        print('trackpad: selected', selected, '| moved to free cell', in_cell)
+        assert selected == 1 and in_cell == 1
+        # Drag: hold the second finger on the next column's bottom card, steer to cell 1, lift.
+        tgt = await pg.evaluate("(() => { const c = [...document.querySelectorAll('[data-pile=\"tableau.1\"] > .pl-card')].pop().getBoundingClientRect(); return { x: c.left + 10, y: c.top + 8 }; })()")
+        cell1 = await pg.evaluate("(() => { const c = document.querySelector('[data-pile=\"cell.1\"]').getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.top + c.height / 2 }; })()")
+        await pg.evaluate("(t) => { __tp.steer(t.x, t.y); __tp.down(2); }", tgt)
+        await pg.evaluate("(t) => __tp.steer(t.x, t.y)", cell1)
+        ghost = await pg.locator('.pa-ghost').count()
+        await pg.evaluate("() => { __tp.up(2); __tp.up(1); }"); await settled(pg)
+        in_cell1 = await pg.locator('[data-pile="cell.1"].pl-card').count()
+        print('trackpad drag: ghost while dragging', ghost, '| dropped in cell 2', in_cell1)
+        assert ghost == 1 and in_cell1 == 1
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

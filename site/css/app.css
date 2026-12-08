@@ -393,3 +393,11 @@ html[data-rank-colors][data-theme="dark"] .pl-card.is-next { background: #e6cf86
 .pa-theme-art .pl-card { box-shadow: 0 0 0 1px var(--card-edge) inset, var(--shadow-card); }
 .pa-theme-name { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: 8px 10px; font: 600 14px/18px var(--font-ui); }
 .pa-theme-check { color: var(--brass); font-weight: 600; }
+
+/* ---------- Trackpad mode (Parlor Lab, site/js/trackpad.js) ---------- */
+.pa-trackpad { position: sticky; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 30; height: 180px; display: flex; align-items: flex-end; justify-content: center; padding: 12px; border-radius: 16px; background: var(--felt-deep); box-shadow: 0 0 0 1px var(--felt-line) inset; color: var(--on-felt-muted); font: 400 13px/18px var(--font-ui); text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.pa-trackpad[hidden] { display: none; }
+/* With the pad showing, the sandbox is only as tall as its cards, so table and pad fit one phone screen. */
+.lab-stage:has(.pa-trackpad:not([hidden])) .lab-table { min-height: 0; }
+.pa-cursor { position: fixed; left: 0; top: 0; z-index: 70; width: 22px; height: 22px; margin: -11px 0 0 -11px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--brass); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35); pointer-events: none; }
+.pa-cursor.is-down { background: rgba(212, 173, 85, 0.5); }
