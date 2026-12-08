@@ -26,6 +26,16 @@ await boot('./');
 
 const go = (href) => () => { location.href = href; };
 
+/** Klondike and Spider tiles: resume a game in progress, else stats, else what the game is. */
+function solitaireTile(game) {
+  const saved = read('parlor.game.' + game, null);
+  const st = read('parlor.stats.' + game, null);
+  const meta = saved && saved.moves?.length && !saved.won ? t('launcher.freecellResume', { deal: saved.deal })
+    : st?.won ? t('launcher.freecellStats', { won: st.won, best: formatTime(st.best) })
+      : t('launcher.' + game + 'Meta');
+  return { game, meta, href: game + '/' };
+}
+
 function renderTiles() {
   const today = dailyNumber();
   const sum = summary(today);
@@ -44,8 +54,8 @@ function renderTiles() {
   const games = [
     { game: 'freecell', meta: saved && saved.moves?.length && !saved.won ? t('launcher.freecellResume', { deal: saved.deal }) : fc?.won ? t('launcher.freecellStats', { won: fc.won, best: formatTime(fc.best) }) : t('launcher.freecellMeta'), href: 'freecell/' },
     { game: 'freecell', title: t('launcher.bakersTitle'), meta: t('launcher.bakersMeta'), href: 'freecell/?rules=parlor.rules.bakers-game' },
-    { game: 'klondike', meta: t('common.comingSoon') },
-    { game: 'spider', meta: t('common.comingSoon') },
+    solitaireTile('klondike'),
+    solitaireTile('spider'),
     { game: 'pyramid', meta: t('common.comingSoon') },
     { game: 'tripeaks', meta: t('common.comingSoon') },
     { game: 'hearts', meta: t('common.comingSoon') },

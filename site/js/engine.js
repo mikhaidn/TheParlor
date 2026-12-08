@@ -5,6 +5,8 @@
 // State is always rebuilt by replaying moves from the deal, so saves are tiny
 // and undo is "drop the last user move (plus its auto-moves) and replay".
 
+import { isSolitaire, createSolitaire } from './solitaire.js';
+
 export const FOUNDATION_SUITS = ['spades', 'hearts', 'diamonds', 'clubs'];
 export const UNSOLVABLE_DEALS = new Set([11982]); // the one unsolvable deal in 1–32000
 const RANK_N = { A: 1, J: 11, Q: 12, K: 13 };
@@ -39,6 +41,7 @@ export function follows(under, over, build) {
 }
 
 export function createEngine(P, rulesId = 'parlor.rules.freecell') {
+  if (isSolitaire(rulesId)) return createSolitaire(P, rulesId); // Klondike, Spider
   const rs = P.defs.get(rulesId) || P.defs.get('parlor.rules.freecell');
   const zones = rs.zones;
   const pileIds = (state, zone) => (state[zone] || []).map((_, i) => `${zone}.${i}`);

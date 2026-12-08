@@ -8,7 +8,7 @@
 //  - keyboard: arrows move between piles, Enter/Space picks up and drops,
 //    U undo, H hint, Esc clears the selection
 
-import { createEngine, rankN } from './engine.js';
+import { createEngine, rankN, cardId } from './engine.js';
 import { read, write, remove, formatTime } from './store.js';
 import { P, getSettings, setSettings, THEMES } from './boot.js';
 import { cascade } from './celebrate.js';
@@ -52,6 +52,9 @@ export function hideToast() {
   toastEl.querySelector('.pa-toast-action')?.remove(); // a hidden toast must not leave a second "Undo" around
   clearTimeout(toastTimer);
 }
+
+/** Why a move can't be made, for the toast: the app's own words or the design system's. */
+function reasonText(r) { return (r && r.reasonKey ? t(r.reasonKey) : dsText(r && r.reason)) || t('table.cantMove'); }
 
 function btn(label, onClick, variant = 'quiet') { return P.Button({ label, variant, onClick }); }
 function para(text) { const p = document.createElement('p'); p.className = 'pl-p'; p.textContent = text; return p; }
@@ -145,8 +148,20 @@ export function markRanks(root) {
 }
 
 export function openRules(game = 'freecell') {
-  // The rules sheet's text is the design system's; strings.js translates it as the sheet opens.
   let close;
+  if (game === 'klondike' || game === 'spider') {
+    // The design system's rules sheet covers FreeCell; these two come from en.json (rules.*).
+    const sec = (key) => {
+      const d = document.createElement('div'); d.className = 'pl-rules-sec';
+      const h = document.createElement('h3'); h.className = 'pl-h3'; h.textContent = t(`rules.${game}.${key}Title`);
+      d.append(h, para(t(`rules.${game}.${key}`)));
+      return d;
+    };
+    const keys = game === 'klondike' ? ['goal', 'build', 'empty', 'stock'] : ['goal', 'build', 'empty', 'stock', 'suits'];
+    close = P.openSheet(P.Sheet({ title: t(`rules.${game}.title`), className: 'pl-rules', children: keys.map(sec), onClose: () => close() }));
+    return;
+  }
+  // The rules sheet's text is the design system's; strings.js translates it as the sheet opens.
   close = P.openSheet(P.RulesSheet({ game, onClose: () => close() }));
 }
 
@@ -218,12 +233,18 @@ export function mountGame(host, o) {
   function displayState() {
     const s = {};
     for (const k of Object.keys(state)) s[k] = state[k].map((p) => p.slice());
-    // Foundations show their top card only.
-    s[engine.zones.foundation] = s[engine.zones.foundation].map((p) => (p.length ? [p[p.length - 1]] : []));
-    if (hint) {
+    // Foundations show one card: the top (Spider: the king of a finished run).
+    s[engine.zones.foundation] = s[engine.zones.foundation].map((p) => (p.length ? [engine.foundationFace ? engine.foundationFace(p) : p[p.length - 1]] : []));
+    // Klondike's waste shows its top card, or its top three fanned when drawing three.
+    if (engine.zones.waste && s[engine.zones.waste]) s[engine.zones.waste] = s[engine.zones.waste].map((p) => p.slice(-engine.wasteShown));
+    if (hint && hint.kind === 'stock') {
+      const st = s[engine.zones.stock][0];
+      if (st.length) st[st.length - 1] = { ...st[st.length - 1], hint: true };
+    } else if (hint) {
       const src = s[hint.from.split('.')[0]][+hint.from.split('.')[1]];
+      const off = engine.pile(state, hint.from).length - src.length; // the waste shows only its top cards
       if (hint.from.startsWith(engine.zones.foundation)) { /* never a source */ }
-      else for (let i = hint.index; i < src.length; i++) src[i] = { ...src[i], hint: true };
+      else for (let i = Math.max(0, hint.index - off); i < src.length; i++) src[i] = { ...src[i], hint: true };
       const dst = s[hint.to.split('.')[0]][+hint.to.split('.')[1]];
       if (dst.length) dst[dst.length - 1] = { ...dst[dst.length - 1], hint: true };
     }
@@ -232,10 +253,12 @@ export function mountGame(host, o) {
 
   function snapshotRects() {
     const rects = new Map();
-    host.querySelectorAll('.pl-card[aria-label]').forEach((el) => {
+    host.querySelectorAll('.pl-card[data-cid]').forEach((el) => {
       if (el.style.visibility === 'hidden') return;
-      rects.set(el.getAttribute('aria-label'), el.getBoundingClientRect());
+      rects.set(el.dataset.cid, el.getBoundingClientRect());
     });
+    // Piles too: cards that weren't drawn before a move (under the stock's top card) glide from their pile.
+    host.querySelectorAll('.pl-board > [data-pile]').forEach((el) => rects.set('pile:' + el.dataset.pile, el.getBoundingClientRect()));
     return rects;
   }
 
@@ -255,9 +278,9 @@ export function mountGame(host, o) {
     const autoCount = homeOrder.size;
     const stagger = autoCount > 1 ? Math.min(MOTION.autoStagger, MOTION.autoCascadeMax / (autoCount - 1)) : 0;
     const lead = anim.dragged ? MOTION.dropMs * 0.5 : MOTION.tapMs * 0.5;
-    host.querySelectorAll('.pl-board .pl-card[aria-label]').forEach((el) => {
-      const label = el.getAttribute('aria-label');
-      const before = rects.get(label);
+    host.querySelectorAll('.pl-board .pl-card[data-cid]').forEach((el) => {
+      const label = el.dataset.cid;
+      const before = rects.get(label) || (anim.srcPile ? rects.get('pile:' + anim.srcPile) : null);
       if (!before) return;
       const after = el.getBoundingClientRect();
       const dx = before.left - after.left, dy = before.top - after.top;
@@ -291,11 +314,12 @@ export function mountGame(host, o) {
       { label: t('common.menu'), onClick: openMenu },
     ].filter(Boolean);
 
+    const shown = displayState();
     const table = P.FreeCellTable({
       layout: engine.rules.layout,
-      state: displayState(),
+      state: shown,
       selection: selection ? { pile: selection.pile, index: selection.index } : null,
-      hint: hint ? hint.to : null,
+      hint: hint ? (hint.kind === 'stock' ? hint.from : hint.to) : null,
       leftHanded: s.play.leftHanded,
       cardSize: s.appearance.cardSize,
       bar: { game: o.title || engine.name, deal: (o.dealLabel || t('table.dealLabel', { deal })) + (labActive() && !isLabPage() ? ' · ' + t('lab.chip') : ''), stats, actions },
@@ -310,7 +334,8 @@ export function mountGame(host, o) {
       el.tabIndex = 0;
       if (!el.getAttribute('aria-label')) { const [z, i] = el.dataset.pile.split('.'); el.setAttribute('aria-label', t('table.pile.' + z, { n: +i + 1 })); }
     });
-    if (s.play.nextCards) markNextCards(table);
+    tagCards(table, shown);
+    if (s.play.nextCards && engine.nextCards !== false) markNextCards(table);
     markRanks(table);
     if (focusPid) host.querySelector(`[data-pile="${focusPid}"]`)?.focus({ preventScroll: true });
     placeBoard();
@@ -336,6 +361,21 @@ export function mountGame(host, o) {
   }
   addEventListener('resize', placeBoard);
 
+  /** Give each drawn card its identity (data-cid), so moves animate per card, face-down and doubled decks included. */
+  function tagCards(table, shown) {
+    eachCard(table, shown, (el, c) => { el.dataset.cid = c.id || cardId(c); });
+  }
+  /** Walk the drawn cards of every pile with the card each one shows. */
+  function eachCard(table, shown, fn) {
+    table.querySelectorAll('.pl-board > [data-pile]').forEach((el) => {
+      const [zone, i] = el.dataset.pile.split('.');
+      const pile = shown[zone] && shown[zone][+i];
+      if (!pile || !pile.length) return;
+      if (el.classList.contains('pl-card')) { fn(el, pile[pile.length - 1]); return; }
+      el.querySelectorAll(':scope > .pl-card').forEach((card, k) => { if (pile[k]) fn(card, pile[k]); });
+    });
+  }
+
   /**
    * "Highlight next cards" setting: for each suit, the lowest card that isn't home yet (one above
    * its foundation's top card, an ace when there's none) gets .is-next wherever it sits, buried
@@ -353,7 +393,8 @@ export function mountGame(host, o) {
       const pile = state[zone] && state[zone][+i];
       if (!pile) return;
       const cards = el.classList.contains('pl-card') ? [el] : [...el.querySelectorAll(':scope > .pl-card')];
-      cards.forEach((card, k) => { if (isNext(pile[k])) card.classList.add('is-next'); });
+      const off = pile.length - cards.length; // a squared pile or the waste draws only its top cards
+      cards.forEach((card, k) => { if (isNext(pile[off + k])) card.classList.add('is-next'); });
     });
   }
 
@@ -485,7 +526,7 @@ export function mountGame(host, o) {
     won = true; selection = null;
     const { arrivals } = engine.replay(deal, moves);
     let code = null;
-    try { code = encodeReplay(engine, { rulesId: engine.rulesId, deal, daily: o.daily ?? null, timeMs: elapsed, mode0: mode0 || 'safe', log }); } catch { /* a replay is a bonus; the win still counts */ }
+    if (!engine.noReplay) try { code = encodeReplay(engine, { rulesId: engine.rulesId, deal, daily: o.daily ?? null, timeMs: elapsed, mode0: mode0 || 'safe', log }); } catch { /* a replay is a bonus; the win still counts */ }
     const result = { deal, rulesId: engine.rulesId, time: Math.round(elapsed), moves: moves.length, undos, arrivals, code };
     save();
     render(rects, anim);
@@ -517,7 +558,7 @@ export function mountGame(host, o) {
     const restart = o.restartInMenu && moves.length && !won ? [{ label: t('table.restartDeal'), help: t('table.restartHelp'), onClick: restartDeal }] : [];
     const lab = labState().on && !isLabPage() ? [{ label: t('lab.open'), onClick: () => { location.href = new URL('../lab/', location.href).href; } }] : [];
     menuSheet(t('table.menuTitle'), restart.concat(items, lab, [
-      { label: t('common.howToPlay'), onClick: () => openRules('freecell') },
+      { label: t('common.howToPlay'), onClick: () => openRules(engine.game || 'freecell') },
       { label: t('common.settings'), onClick: () => openSettings(() => render()) },
     ]));
   }
@@ -533,10 +574,22 @@ export function mountGame(host, o) {
     if (pid.startsWith(engine.zones.foundation) || pe === cardEl) return { pid, index: real.length - 1, el: pe };
     const cards = [...pe.querySelectorAll(':scope > .pl-card')];
     const i = cards.indexOf(cardEl);
-    return { pid, index: i < 0 ? real.length - 1 : i, el: pe };
+    return { pid, index: i < 0 ? real.length - 1 : real.length - cards.length + i, el: pe };
   }
 
+  /** Tap the stock: draw (Klondike), redeal the waste, or deal a row (Spider). */
+  function useStock() {
+    if (won || !engine.stockMove) return;
+    const m = engine.stockMove(state);
+    if (!m) return;
+    if (m.blockedKey) { toast(t(m.blockedKey)); return; }
+    selection = null; clearHint();
+    commit(m, null, { srcPile: m.from });
+  }
+  const isStock = (pid) => !!engine.zones.stock && pid.split('.')[0] === engine.zones.stock;
+
   function tap(loc) {
+    if (isStock(loc.pid)) { lastTap = { t: 0, pid: null }; useStock(); return; }
     const at = performance.now();
     const dbl = at - lastTap.t < tune('tap.doubleMs') && lastTap.pid === loc.pid;
     lastTap = { t: at, pid: loc.pid };
@@ -549,7 +602,7 @@ export function mountGame(host, o) {
       const r = tryMove(selection.pile, selection.index, loc.pid, selection.flex);
       if (r.ok) { lastTap = { t: 0, pid: null }; return; }
       if (loc.index >= 0 && engine.canPickUp(state, loc.pid, loc.index)) { selection = { pile: loc.pid, index: loc.index }; render(); }
-      toast(dsText(r.reason) || t('table.cantMove'));
+      toast(reasonText(r));
       return;
     }
     if (loc.index < 0) return;
@@ -560,7 +613,8 @@ export function mountGame(host, o) {
   function startDrag(e) {
     const board = host.querySelector('.pl-board');
     const src = press.loc.el;
-    const cards = src.classList.contains('pl-card') ? [src] : [...src.querySelectorAll(':scope > .pl-card')].slice(press.loc.index);
+    const drawn = src.classList.contains('pl-card') ? [src] : [...src.querySelectorAll(':scope > .pl-card')];
+    const cards = drawn.length === 1 ? drawn : drawn.slice(press.loc.index - (engine.pile(state, press.loc.pid).length - drawn.length));
     if (!board || !cards.length) return false;
     const br = board.getBoundingClientRect(), cr = cards[0].getBoundingClientRect();
     const ghost = document.createElement('div');
@@ -633,7 +687,7 @@ export function mountGame(host, o) {
     const to = dropTarget();
     const rects = snapshotRects();
     const dragged = new Set();
-    d.ghost.querySelectorAll('.pl-card[aria-label]').forEach((el) => { const l = el.getAttribute('aria-label'); dragged.add(l); rects.set(l, el.getBoundingClientRect()); });
+    d.ghost.querySelectorAll('.pl-card[data-cid]').forEach((el) => { const l = el.dataset.cid; dragged.add(l); rects.set(l, el.getBoundingClientRect()); });
     const from = press.loc.pid, index = press.loc.index;
     d.ghost.remove();
     const anim = { dragged, tilt };
@@ -644,7 +698,7 @@ export function mountGame(host, o) {
         commit({ from, index, to: r.to }, rects, anim);
         return;
       }
-      toast(dsText(r.reason) || t('table.cantMove'));
+      toast(reasonText(r));
     }
     render(rects, anim); // springs back to where it came from
   }
@@ -673,6 +727,7 @@ export function mountGame(host, o) {
     const p = press;
     try {
       if (p.drag) endDrag();
+      else if (isStock(p.loc.pid)) useStock();
       else if (getSettings().play.input !== 'drag' || p.loc.index < 0 || selection) tap(p.loc);
       else if (performance.now() - lastTap.t < tune('tap.doubleMs') && lastTap.pid === p.loc.pid) { sendHome(p.loc.pid); lastTap = { t: 0, pid: null }; }
       else lastTap = { t: performance.now(), pid: p.loc.pid };
@@ -714,11 +769,12 @@ export function mountGame(host, o) {
     if ((k === 'Enter' || k === ' ') && cur) {
       e.preventDefault();
       const pid = cur.dataset.pile; focusPid = pid;
+      if (isStock(pid)) { useStock(); return; }
       const p = engine.pile(state, pid);
       if (selection) {
         if (selection.pile === pid) { selection = null; render(); return; }
         const r = tryMove(selection.pile, selection.index, pid, selection.flex);
-        if (!r.ok) toast(dsText(r.reason) || t('table.cantMove'));
+        if (!r.ok) toast(reasonText(r));
         return;
       }
       if (!p.length) return;

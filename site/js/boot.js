@@ -24,6 +24,11 @@ for (const [group, row, after] of ADDED_ROWS) {
   }
 }
 
+// Klondike and Spider options: their own groups in Settings, like the design system's FreeCell group.
+const KLONDIKE = { id: 'klondike', title: 'klondike', rows: [{ key: 'draw', label: 'draw', type: 'choice', options: [[1, '1'], [3, '3']], def: 1 }] };
+const SPIDER = { id: 'spider', title: 'spider', rows: [{ key: 'suits', label: 'suits', type: 'choice', options: [[1, '1'], [2, '2'], [4, '4']], def: 1 }] };
+for (const g of [KLONDIKE, SPIDER]) if (!P.settings.schema.some((x) => x.id === g.id)) P.settings.schema.push(g);
+
 // Theme packs (decks and felts) and the Baker's Game ruleset. Everything is free for now: there's no
 // store or achievement record yet to check ownership against (design/system/content-model.md).
 const PACKS = ['parchment.pack.json', 'midnight.pack.json', 'gilded.pack.json', 'bakers-game.pack.json'];
@@ -74,6 +79,10 @@ export async function boot(root) {
   TABLE_POSITION.label = t('settingsRows.tablePosition');
   TABLE_POSITION.help = t('settingsRows.tablePositionHelp');
   TABLE_POSITION.options = [['top', t('settingsRows.tableTop')], ['low', t('settingsRows.tableLow')]];
+  KLONDIKE.title = t('settingsRows.klondikeGroup');
+  Object.assign(KLONDIKE.rows[0], { label: t('settingsRows.klondikeDraw'), help: t('settingsRows.klondikeDrawHelp'), options: [[1, t('settingsRows.drawOne')], [3, t('settingsRows.drawThree')]] });
+  SPIDER.title = t('settingsRows.spiderGroup');
+  Object.assign(SPIDER.rows[0], { label: t('settingsRows.spiderSuits'), help: t('settingsRows.spiderSuitsHelp') });
   for (const row of [RANK_COLORS, WIN_ANIMATION]) { row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help'); }
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => P.settings.apply(settings));
 
