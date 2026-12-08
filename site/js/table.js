@@ -15,6 +15,7 @@ import { cascade } from './celebrate.js';
 import { statsGroup } from './stats-file.js';
 import { t, tp, dsText, localize } from './strings.js';
 import { attachTrackpad } from './trackpad.js';
+import { note, setContext } from './recorder.js';
 import { encode as encodeReplay } from './replay-code.js';
 import { MOTION, springEase, reduceMotion } from './motion.js';
 import { tune, labActive, labState, isLabPage } from './lab.js';
@@ -47,6 +48,7 @@ export const topTwo = (p) => p.slice(-2);
 let toastEl, toastTimer;
 /** A short message at the bottom of the screen. action: { label, onClick } adds a button (e.g. Undo). */
 export function toast(msg, action) {
+  note('toast', JSON.stringify(msg));
   if (!toastEl) {
     toastEl = document.createElement('div');
     toastEl.className = 'pa-toast';
@@ -224,6 +226,12 @@ export function mountGame(host, o) {
   let timeEl = null, tick = null, focusPid = null;
 
   host.classList.add('pa-game');
+  // The input recorder (Lab) describes this game when it copies a log: enough to replay it exactly.
+  setContext(() => ({
+    rulesId: engine.rulesId, deal,
+    moves: moves.map((m) => [m.from, m.index, m.to, m.auto ? 1 : 0]),
+    settings: getSettings(), lab: labState().v,
+  }));
 
   // Setting "Trackpad": a pad under the table steers a cursor over it (site/js/trackpad.js). The pad
   // element and its listeners live as long as the game; each render puts it back under the board.
@@ -573,6 +581,7 @@ export function mountGame(host, o) {
 
   // ---------- moves ----------
   function commit(m, preRects, anim = {}) {
+    note('MOVE', `${m.from}[${m.index}] → ${m.to}${anim.why ? ' (' + anim.why + ')' : ''}`);
     const rects = preRects || snapshotRects();
     const autos = [];
     if (!moves.length && !log.length) { startClock(); o.onStart && o.onStart(); }
@@ -635,6 +644,7 @@ export function mountGame(host, o) {
     }
     undos++;
     log.push('u');
+    note('UNDO', `${moves.length} moves left`);
     const rects = snapshotRects();
     state = engine.replay(deal, moves).state;
     selection = null; clearHint();
@@ -930,7 +940,104 @@ export function mountGame(host, o) {
   host.addEventListener('pointermove', onMove);
   host.addEventListener('pointerup', onUp);
   host.addEventListener('pointercancel', onCancel);
-  host.addEventListener('contextmenu', (e) => { if (e.target.closest('.pl-card')) e.preventDefault(); });
+  // ---------- input: Mac trackpad and mouse (Parlor Lab → Flags → Trackpad & mouse) ----------
+  // Hover outlines what you'd pick up; a two-finger click (right-click) or a Force Click plays that
+  // card to its best spot; a two-finger swipe undoes, like Back; a pinch changes the card size.
+  let lastType = 'mouse', hovered = '';
+  const fine = () => lastType === 'mouse' || lastType === 'pen';
+  function clearHover() { host.querySelectorAll('.pa-hover').forEach((el) => el.classList.remove('pa-hover')); hovered = ''; host.style.cursor = ''; }
+  function hover(e) {
+    if (press || tune('desk.hover') !== 'on' || e.pointerType !== 'mouse') return;
+    const loc = locate(e.target);
+    const key = loc ? loc.pid + ':' + loc.index : '';
+    if (key === hovered) return;
+    clearHover(); hovered = key;
+    if (!loc || loc.index < 0 || selection || won) return;
+    if (isStock(loc.pid)) { host.style.cursor = 'pointer'; return; }
+    if (!engine.canPickUp(state, loc.pid, loc.index)) return;
+    const pe = host.querySelector(`[data-pile="${loc.pid}"]`);
+    const cards = pe.classList.contains('pl-card') ? [pe] : [...pe.querySelectorAll(':scope > .pl-card')];
+    const off = engine.pile(state, loc.pid).length - cards.length;
+    cards.slice(Math.max(0, loc.index - off)).forEach((c) => c.classList.add('pa-hover'));
+    host.style.cursor = 'grab';
+  }
+  /** Play the card under the pointer to its best spot: home first, else the engine's first idea for it. */
+  function bestMove(loc, why) {
+    if (!loc || loc.index < 0 || won) return false;
+    if (isStock(loc.pid)) { useStock(); return true; }
+    const p = engine.pile(state, loc.pid);
+    if (loc.index === p.length - 1) {
+      const r = engine.check(state, loc.pid, loc.index, engine.zones.foundation + '.0');
+      if (r.ok) { selection = null; clearHint(); commit({ from: loc.pid, index: loc.index, to: r.to }, null, { why }); return true; }
+    }
+    const m = engine.legalMoves(state).find((x) => x.from === loc.pid && x.index === loc.index && x.kind !== 'stock');
+    if (m) { selection = null; clearHint(); commit({ from: m.from, index: m.index, to: m.to }, null, { why }); return true; }
+    toast(t('table.noMoveForCard'));
+    return false;
+  }
+  host.addEventListener('pointermove', (e) => { lastType = e.pointerType; hover(e); });
+  host.addEventListener('pointerdown', (e) => { lastType = e.pointerType; clearHover(); if (e.pointerType === 'mouse' && locate(e.target)) host.style.cursor = 'grabbing'; }, true);
+  host.addEventListener('pointerleave', clearHover);
+  host.addEventListener('contextmenu', (e) => {
+    const loc = locate(e.target);
+    if (!loc) return;
+    e.preventDefault();
+    if (fine() && tune('desk.secondary') === 'best') bestMove(loc, 'two-finger click');
+  });
+  // Force Click (Safari on a Force Touch trackpad): no Look Up popover; plays the card like a two-finger click.
+  host.addEventListener('webkitmouseforcewillbegin', (e) => { if (tune('desk.force') === 'best') e.preventDefault(); });
+  host.addEventListener('webkitmouseforcedown', (e) => {
+    if (tune('desk.force') !== 'best') return;
+    const loc = locate(e.target);
+    if (!loc) return;
+    if (press && press.drag) return; // a hard press while dragging is just a drag
+    press = null; // this press is the force click, not a tap
+    bestMove(loc, 'force click');
+  });
+  // Two-finger swipe = wheel deltaX. One undo per swipe; momentum after it is ignored.
+  // Pinch = wheel with ctrlKey (Safari also sends gesture events): card size, never page zoom.
+  let swipe = null, pinch = null;
+  const SWIPE = 90, PINCH = 40, SIZES = ['small', 'medium', 'large', 'auto'];
+  function stepSize(dir) {
+    const s0 = getSettings();
+    const i = Math.max(0, SIZES.indexOf(s0.appearance.cardSize || 'auto'));
+    const j = Math.max(0, Math.min(SIZES.length - 1, i + dir));
+    if (i === j) return;
+    setSettings({ ...s0, appearance: { ...s0.appearance, cardSize: SIZES[j] } });
+    note('gesture', `pinch → card size ${SIZES[j]}`);
+    toast(t('table.cardSize', { size: t('table.size.' + SIZES[j]) }));
+    render();
+  }
+  host.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) {
+      if (tune('desk.pinch') !== 'cards') return;
+      e.preventDefault();
+      if (!pinch) pinch = { acc: 0, done: false };
+      pinch.acc += e.deltaY;
+      clearTimeout(pinch.timer);
+      pinch.timer = setTimeout(() => { pinch = null; }, 220);
+      if (!pinch.done && Math.abs(pinch.acc) > PINCH) { pinch.done = true; stepSize(pinch.acc < 0 ? 1 : -1); }
+      return;
+    }
+    const dir = tune('desk.swipe');
+    if (dir === 'off' || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault(); // no Back navigation from a sideways swipe on the table
+    if (!swipe) swipe = { acc: 0, done: false };
+    swipe.acc += e.deltaX;
+    clearTimeout(swipe.timer);
+    swipe.timer = setTimeout(() => { swipe = null; }, 260);
+    const back = dir === 'right' ? swipe.acc < -SWIPE : swipe.acc > SWIPE;
+    if (!swipe.done && back) { swipe.done = true; note('gesture', 'two-finger swipe → undo'); undo(); } // copy-ok: recorder log text
+  }, { passive: false });
+  let gestureSeenWheel = 0;
+  host.addEventListener('wheel', (e) => { if (e.ctrlKey) gestureSeenWheel = performance.now(); }, { passive: true });
+  host.addEventListener('gesturestart', (e) => { if (tune('desk.pinch') === 'cards') e.preventDefault(); });
+  host.addEventListener('gesturechange', (e) => { if (tune('desk.pinch') === 'cards') e.preventDefault(); });
+  host.addEventListener('gestureend', (e) => {
+    if (tune('desk.pinch') !== 'cards' || performance.now() - gestureSeenWheel < 400) return; // already handled as a ctrl-wheel pinch
+    e.preventDefault();
+    if (Math.abs(e.scale - 1) > 0.15) stepSize(e.scale > 1 ? 1 : -1);
+  });
 
   // ---------- input: keyboard ----------
   function piles() { return [...host.querySelectorAll('.pl-board > [data-pile]')]; }

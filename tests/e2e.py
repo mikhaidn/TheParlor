@@ -83,7 +83,8 @@ async def card_el(pg, pid, index):
 
 async def settled(pg):
     # Cards glide (and auto-moves are staggered): wait until nothing is moving before aiming.
-    await pg.wait_for_function("document.getAnimations().filter(a => a.playState === 'running').length === 0", timeout=5000)
+    # (Endless animations, like the recorder's blinking dot, never settle: ignore them.)
+    await pg.wait_for_function("document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length === 0", timeout=5000)
 
 async def tap_move(pg, m):
     await settled(pg)
@@ -467,7 +468,7 @@ async def trackpad():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE+'lab/'); await board(pg)
         await pg.get_by_role('tab', name='Flags').click()
-        await pg.get_by_role('radio', name='On', exact=True).click()
+        await pg.locator('.lab-group', has_text='Trackpad mode').get_by_role('radio', name='On', exact=True).click()
         await pg.locator('.pa-trackpad').wait_for()
         await pg.evaluate("scrollTo(0, 0)"); await pg.wait_for_timeout(100)
         await pg.evaluate("document.querySelector('.lab-table').scrollIntoView({ block: 'start' })"); await pg.wait_for_timeout(100)
@@ -592,7 +593,42 @@ async def peaks():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks}
+async def desk():
+    # Mac trackpad / mouse: hover outline, two-finger click plays the card, two-finger swipe undoes
+    # (and never navigates Back), pinch steps the card size; the input recorder logs it all.
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        ctx = await new_ctx(b, {'width':1280,'height':800})
+        await ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
+        pg = await new_page(ctx); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'404.html')
+        await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'rec.mode':'on'},tokens:{light:{},dark:{}},fonts:{}}))")
+        await pg.goto(BASE+'freecell/?deal=617'); await board(pg)
+        await pg.click('.pa-rec [data-act="toggle"]')
+        c = await pg.locator('[data-pile="tableau.4"] > .pl-card').last.bounding_box()
+        await pg.mouse.move(c['x']+20, c['y']+15); await pg.wait_for_timeout(50)
+        hov = await pg.locator('.pa-hover').count()
+        await pg.mouse.click(c['x']+20, c['y']+15, button='right'); await settled(pg)
+        m1 = await pg.locator('.pl-stat-value').nth(1).text_content()
+        for i in range(8): await pg.mouse.wheel(-20, 0)
+        await pg.wait_for_timeout(350); await settled(pg)
+        m2 = await pg.locator('.pl-stat-value').nth(1).text_content()
+        await pg.keyboard.down('Control')
+        for i in range(6): await pg.mouse.wheel(0, 15)
+        await pg.keyboard.up('Control'); await pg.wait_for_timeout(300)
+        size = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.settings.v1')).appearance.cardSize")
+        await pg.click('.pa-rec [data-act="toggle"]'); await pg.click('.pa-rec [data-act="copy"]')
+        log = await pg.evaluate("navigator.clipboard.readText()")
+        kinds = {l.split('\t')[1] for l in log.splitlines() if not l.startswith('#') and '\t' in l}
+        print('desk: hover', hov, '| right-click moves', m1, '| after swipe', m2, '| pinch →', size, '| still on', pg.url.split('/')[-2])
+        print('recorded kinds', sorted(kinds))
+        assert hov == 1 and m1 == '1' and m2 == '0' and size == 'large' and 'freecell' in pg.url
+        assert {'MOVE', 'UNDO', 'right-click', 'gesture', 'pinch', 'wheel'} <= kinds and '# game parlor.rules.freecell · deal 617' in log
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

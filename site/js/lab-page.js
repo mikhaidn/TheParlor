@@ -9,6 +9,7 @@ import { copyText } from './share.js';
 import { t, tp } from './strings.js';
 import { TUNABLES, GROUPS, TOKENS, FONTS, labState, setLab, resetLab, applyLab, exportLab, importLab, overrideCount, contrast, tunable, tune } from './lab.js';
 import { attachTrackpad } from './trackpad.js';
+import { showRecorder } from './recorder.js';
 
 await boot('../');
 
@@ -99,6 +100,7 @@ function refresh() {
   const out = document.getElementById('lab-export');
   if (out) out.value = exportLab(s);
   syncTrackpad();
+  if (s.v['rec.mode'] === 'on') showRecorder(); // shows at once; hides from the next page load when turned off
 }
 
 // ---------- knobs ----------
@@ -201,6 +203,10 @@ function flagsPanel() {
     h('section', { class: 'lab-group' }, h('h3', {}, t('lab.tabs.flags')), h('p', { class: 'lab-note' }, t('lab.flagsHelp')), knobRow(tunable('share.format'))),
     h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.trackpad')), h('p', { class: 'lab-note' }, t('lab.groupNote.trackpad')),
       TUNABLES.filter((k) => k.group === 'trackpad').map(knobRow)),
+    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.desk')), h('p', { class: 'lab-note' }, t('lab.groupNote.desk')),
+      TUNABLES.filter((k) => k.group === 'desk').map(knobRow)),
+    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.recorder')), h('p', { class: 'lab-note' }, t('lab.groupNote.recorder')),
+      TUNABLES.filter((k) => k.group === 'recorder').map(knobRow)),
   ];
 }
 

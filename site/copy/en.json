@@ -70,7 +70,10 @@
       "waste": "Waste"
     },
     "dealsLeft": { "one": "Stock: {count} deal left", "other": "Stock: {count} deals left" },
-    "cardsLeft": { "one": "Stock: {count} card left", "other": "Stock: {count} cards left" }
+    "cardsLeft": { "one": "Stock: {count} card left", "other": "Stock: {count} cards left" },
+    "noMoveForCard": "No move for that card right now.",
+    "cardSize": "Card size: {size}",
+    "size": { "small": "S", "medium": "M", "large": "L", "auto": "Auto" }
   },
 
   "freecell": {
@@ -637,13 +640,17 @@
       "auto": "Auto-play · cards going home by themselves",
       "other": "Other moves",
       "layout": "Layout",
-      "trackpad": "Trackpad mode"
+      "trackpad": "Trackpad mode",
+      "desk": "Trackpad & mouse",
+      "recorder": "Input recorder"
     },
     "groupNote": {
       "lift": "Tilt = resting tilt + sideways speed × momentum, capped at max. It springs back as you slow down.",
       "drop": "A dragged card springs into place, overshooting before it settles.",
       "auto": "One after another and smooth, never springy.",
-      "trackpad": "Try it on a phone: a pad appears under the sandbox table. One finger moves the brass cursor; tap (or tap a second finger) to click a card or pile; tap, then touch and hold to drag, or hold a second finger and move the first. Sandbox only for now."
+      "trackpad": "Try it on a phone: a pad appears under the sandbox table. One finger moves the brass cursor; tap (or tap a second finger) to click a card or pile; tap, then touch and hold to drag, or hold a second finger and move the first. Sandbox only for now.",
+      "desk": "For a Mac trackpad or a mouse, in every game. Hover outlines what you’d pick up. A two-finger click, or a Force Click in Safari, plays that card to its best spot. A two-finger swipe undoes, like Back; if it fires the wrong way, flip the direction. Pinch steps the card size.",
+      "recorder": "Shows a Rec pill on every page. Start, play, tap Mark to note what you expected, then Copy and paste the log into chat. It records your clicks, drags, swipes, pinches and keys next to what the game did, plus the deal and moves. Nothing leaves this device."
     },
     "knob": {
       "drag_threshold": "Drag threshold",
@@ -662,7 +669,13 @@
       "share_format": "Share text",
       "trackpad_mode": "Trackpad",
       "trackpad_speed": "Cursor speed",
-      "trackpad_click": "Click with"
+      "trackpad_click": "Click with",
+      "desk_hover": "Hover",
+      "desk_secondary": "Two-finger click",
+      "desk_force": "Force Click",
+      "desk_swipe": "Two-finger swipe to undo",
+      "desk_pinch": "Pinch",
+      "rec_mode": "Record inputs"
     },
     "option": {
       "overlap": "Most overlap",
@@ -676,7 +689,11 @@
       "off": "Off",
       "on": "On",
       "tapOrSecond": "Tap or second finger",
-      "secondOnly": "Second finger only"
+      "secondOnly": "Second finger only",
+      "best": "Plays the card",
+      "cards": "Card size",
+      "right": "Fingers right",
+      "left": "Fingers left"
     },
     "unit": {
       "px": "{v} px",
@@ -724,6 +741,17 @@
       "other": "Imported {count} changes."
     },
     "importBad": "That isn’t a Lab export.",
+    "rec": {
+      "off": "Rec",
+      "on": "Recording · {n}",
+      "stopped": "Stopped · {n} lines",
+      "start": "Start",
+      "stop": "Stop",
+      "mark": "Mark",
+      "copy": "Copy",
+      "copied": "Copied",
+      "markPrompt": "What did you expect to happen?"
+    },
     "trackpad": {
       "label": "Trackpad",
       "help": "One finger moves · tap to click · tap, then touch and hold to drag"
