@@ -52,6 +52,7 @@ const MAP = [
   [['site/js/share.js'], ['copy', 'e2e:pwa', 'e2e:replays']],
   [['site/vendor/**'], ['e2e:replays']], // the QR code library
   [['site/js/motion.js'], ['copy', 'e2e:play', 'e2e:calendar', 'e2e:replays']],
+  [['site/js/celebrate.js'], ['copy', 'e2e:play', 'e2e:calendar']],
   [['site/js/launcher.js', 'site/index.html', 'site/icons/**'], ['copy', 'e2e:pwa']],
   [['site/js/freecell-page.js', 'site/freecell/**'], ['copy', 'e2e:play', 'e2e:pwa']],
   // Loaded on every page (service worker, install prompt, events, backups) and the daily pages.

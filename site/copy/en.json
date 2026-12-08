@@ -207,7 +207,20 @@
     "barPosition": "Game bar",
     "barPositionHelp": "Bottom keeps Undo and Hint within thumb reach.",
     "barTop": "Top",
-    "barBottom": "Bottom"
+    "barBottom": "Bottom",
+    "rankColors": "Rank colors",
+    "rankColorsHelp": "Every card gets a tint by rank, ace to king, so you can read the table at a glance.",
+    "winAnimation": "Win cascade",
+    "winAnimationHelp": "When you win, the foundations deal off across the table.",
+    "themesTitle": "Theme packs",
+    "themesHelp": "A deck and a felt that go together.",
+    "themeInUse": "In use",
+    "theme": {
+      "classic": "Classic",
+      "parchment": "Parchment",
+      "midnight": "Midnight",
+      "gilded": "Gilded"
+    }
   },
 
   "statsFile": {

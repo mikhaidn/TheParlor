@@ -7,9 +7,9 @@
   "author": {
     "name": "Parlor"
   },
-  "description": "A dark back with a brass lattice. Earned, not bought.",
+  "description": "A dark back with a brass lattice.",
   "price": {
-    "type": "earned"
+    "type": "free"
   },
   "preview": {
     "deck": "parlor.deck.gilded",
