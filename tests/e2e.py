@@ -687,6 +687,29 @@ async def dwell():
         mk = await moves()
         print('click key: popup before Space', before, '| moves after Space on a choice', mk)
         assert before == 0 and int(mk) >= 1
+        # Straight home: resting on a card that can go home with the card on it (2♠ under 4♣, deal 1)
+        # sends both, no popup; one Undo brings both back.
+        save = await pg.evaluate("""async () => {
+          const { createEngine } = await import('../js/engine.js');
+          const e = createEngine(window.Parlor, 'parlor.rules.freecell');
+          const sol = (await (await fetch('../../tests/fixtures/solutions.json')).json()).solutions['parlor.rules.freecell:1'];
+          let s = e.initial(1), moves = [];
+          for (const m of (sol.moves || sol).slice(0, 21)) { moves.push({ from: m.from, index: m.index, to: m.to }); s = e.apply(s, m);
+            for (let a = e.nextAuto(s, 'safe'); a; a = e.nextAuto(s, 'safe')) { moves.push(a); s = e.apply(s, a); } }
+          return JSON.stringify({ v: 1, rulesId: 'parlor.rules.freecell', deal: 1, moves, undos: 0, elapsed: 1000, won: false });
+        }""")
+        await pg.evaluate("(s) => { localStorage.setItem('parlor.game.freecell', s); localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:true,v:{'dwell.mode':'on','dwell.ms':300},tokens:{light:{},dark:{}},fonts:{}})); }", save)
+        await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)
+        col = pg.locator('[data-pile="tableau.0"] > .pl-card')
+        h0 = await col.count()
+        c = await col.nth(h0 - 2).bounding_box()
+        await pg.mouse.move(c['x'] + 20, c['y'] + 10, steps=3); await pg.wait_for_timeout(500); await settled(pg)
+        popup, h1 = await pg.locator('.pa-dwell-pop').count(), await col.count()
+        await pg.mouse.move(5, 5); await pg.get_by_role('button', name='Undo').click(); await settled(pg)
+        h2 = await col.count()
+        print('dwell home chain: popup', popup, '| column', h0, '→', h1, '| after one Undo', h2)
+        assert popup == 0 and h1 == h0 - 2 and h2 == h0
+        await pg.evaluate("localStorage.removeItem('parlor.game.freecell')")
         # The on-screen trackpad's cursor hovers too: rest it on a card and the moves pop up.
         await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'dwell.mode':'on','dwell.ms':300,'trackpad.mode':'on'},tokens:{light:{},dark:{}},fonts:{}}))")
         await pg.goto(BASE+'lab/'); await board(pg); await pg.locator('.pa-trackpad').wait_for()

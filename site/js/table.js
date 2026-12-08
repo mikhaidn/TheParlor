@@ -592,7 +592,7 @@ export function mountGame(host, o) {
     if (mode0 == null) mode0 = mode = current;
     else if (current !== mode) { log.push({ a: current }); mode = current; }
     log.push({ m: [m.from, m.index, m.to] });
-    moves.push({ from: m.from, index: m.index, to: m.to });
+    moves.push({ from: m.from, index: m.index, to: m.to, ...(anim.chain ? { chain: true } : {}) });
     state = engine.apply(state, m);
     // Cards going home by themselves: remember each one and what each foundation showed before,
     // so every card can be seen flying home in turn (flyHome), not just each foundation's last.
@@ -642,8 +642,16 @@ export function mountGame(host, o) {
       if (!restarts.length) return;
       moves = restarts.pop();
     } else {
-      while (moves.length && moves[moves.length - 1].auto) moves.pop();
-      moves.pop();
+      // One undo takes back a move and its auto-moves, or a whole hover-home chain (marked chain).
+      // The action log gets one 'u' per move taken back, so replays undo the same.
+      let n = 0;
+      for (;;) {
+        while (moves.length && moves[moves.length - 1].auto) moves.pop();
+        const last = moves.pop();
+        n++;
+        if (!last || !last.chain || !moves.length) break;
+      }
+      for (let i = 1; i < n; i++) log.push('u');
     }
     undos++;
     log.push('u');
@@ -786,11 +794,15 @@ export function mountGame(host, o) {
   function movesFor(loc) {
     const out = [], seen = new Set();
     const order = { home: 0, play: 0, pair: 1, on: 1, cell: 2, empty: 3 };
+    const fromZone = loc.pid.split('.')[0];
+    const wholeColumn = fromZone === engine.zones.tableau && loc.index === 0;
     for (const to of engine.allPiles(state)) {
       if (to === loc.pid) continue;
       const r = engine.check(state, loc.pid, loc.index, to);
       if (!r.ok) continue;
       const dest = r.to || to, zone = dest.split('.')[0], empty = !engine.pile(state, dest).length;
+      if (zone === engine.zones.cell && fromZone === engine.zones.cell) continue; // cell to cell goes nowhere
+      if (wholeColumn && zone === engine.zones.tableau && empty) continue;        // a whole column to an empty one too
       const kind = zone === engine.zones.foundation ? 'home' : engine.game === 'tripeaks' ? 'play' : engine.game === 'pyramid' ? 'pair'
         : zone === engine.zones.cell ? 'cell' : empty ? 'empty' : 'on';
       const k = kind === 'cell' || kind === 'empty' ? kind : dest; // one free cell, one empty column
@@ -799,6 +811,38 @@ export function mountGame(host, o) {
       out.push({ to: dest, kind, label: kind === 'on' || kind === 'pair' ? t('dwell.' + kind, { card: nameAt(dest) }) : t('dwell.' + kind) });
     }
     return out.sort((a, b) => order[a.kind] - order[b.kind]);
+  }
+  /**
+   * The hovered card and every card on top of it can go home, top first (7♦ then 8♣): the moves,
+   * else null. Checked on a copy first, so nothing moves unless the whole chain can.
+   */
+  function homeChain(loc) {
+    const fz = engine.zones.foundation;
+    if (!fz || engine.game === 'spider') return null;
+    let s = state;
+    const out = [];
+    for (let i = engine.pile(s, loc.pid).length - 1; i >= loc.index; i--) {
+      const r = engine.check(s, loc.pid, i, fz + '.0');
+      if (!r.ok) return null;
+      const m = { from: loc.pid, index: i, to: r.to };
+      out.push(m);
+      s = engine.apply(s, m);
+    }
+    return out.length ? out : null;
+  }
+  /** Resting on a card: straight home if it (and what covers it) can go, else the popup of its moves. */
+  function dwellCard(loc) {
+    const chain = homeChain(loc);
+    if (!chain) { openPop(loc); return; }
+    selection = null; clearHint();
+    let first = true;
+    for (const m of chain) {
+      // Auto-moves may already have taken a card home; skip what's gone.
+      const p = engine.pile(state, m.from);
+      if (p.length - 1 !== m.index) continue;
+      const r = engine.check(state, m.from, m.index, engine.zones.foundation + '.0');
+      if (r.ok) { commit({ from: m.from, index: m.index, to: r.to }, null, { why: 'hover home', chain: !first }); first = false; }
+    }
   }
   function openPop(loc) {
     closePop();
@@ -844,9 +888,11 @@ export function mountGame(host, o) {
     const loc = locate(el);
     if (!loc || won) return null;
     if (isStock(loc.pid)) return { key: 'stock', fire: () => useStock() };
-    if (loc.index < 0 || !engine.canPickUp(state, loc.pid, loc.index)) return null;
+    if (loc.index < 0) return null;
+    // A card you can't pick up still counts if it can go home with everything on top of it.
+    if (!engine.canPickUp(state, loc.pid, loc.index) && !homeChain(loc)) return null;
     if (pop && pop.loc.pid === loc.pid && pop.loc.index === loc.index) return null;
-    return { key: `card:${loc.pid}:${loc.index}:${moves.length}`, fire: () => openPop(loc) };
+    return { key: `card:${loc.pid}:${loc.index}:${moves.length}`, fire: () => dwellCard(loc) };
   });
 
   /** Tap the stock: draw (Klondike), redeal the waste, or deal a row (Spider). */
