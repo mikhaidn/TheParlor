@@ -13,6 +13,7 @@
 
 import { MOTION } from './motion.js';
 import { read, write } from './store.js';
+import { note } from './recorder.js';
 
 const KEY = 'parlor.lab.v1';
 const DEFAULT_MOTION = { ...MOTION };
@@ -41,7 +42,10 @@ export const TUNABLES = [
   { group: 'desk', key: 'desk.hover', def: 'on', options: ['on', 'off'] },
   { group: 'desk', key: 'desk.secondary', def: 'best', options: ['best', 'off'] },
   { group: 'desk', key: 'desk.force', def: 'best', options: ['best', 'off'] },
-  { group: 'desk', key: 'desk.swipe', def: 'right', options: ['right', 'left', 'off'] },
+  { group: 'desk', key: 'desk.twoFinger', def: 'undo', options: ['undo', 'drag', 'off'] },
+  { group: 'desk', key: 'desk.swipe', def: 'right', options: ['right', 'left'] },
+  { group: 'desk', key: 'desk.dragSpeed', def: 1, min: 0.3, max: 3, step: 0.1, unit: 'x' },
+  { group: 'desk', key: 'desk.dropMs', def: 220, min: 80, max: 800, step: 20, unit: 'ms' },
   { group: 'desk', key: 'desk.pinch', def: 'cards', options: ['cards', 'off'] },
   // The input recorder (site/js/recorder.js): its pill shows on every page while this is on.
   { group: 'recorder', key: 'rec.mode', def: 'off', options: ['off', 'on'] },
@@ -81,8 +85,13 @@ export function labState() {
   return s;
 }
 export function setLab(patch) {
-  const next = { ...labState(), ...patch };
+  const prev = labState();
+  const next = { ...prev, ...patch };
   write(KEY, next);
+  // The input recorder notes every knob change, so a log says which settings each part was played with.
+  if (patch.v) for (const k of new Set([...Object.keys(prev.v || {}), ...Object.keys(next.v || {})])) {
+    if (prev.v[k] !== next.v[k]) note('lab', `${k} = ${k in next.v ? JSON.stringify(next.v[k]) : 'default'}`);
+  }
   return next;
 }
 export function resetLab() { const s = labState(); return setLab({ ...blank(), on: s.on, apply: s.apply }); }

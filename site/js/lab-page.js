@@ -41,7 +41,7 @@ const BASE = { light: {}, dark: {} };
   labCss?.removeAttribute('media');
 }
 
-let tab = 'motion';
+let tab = 'controls';
 let view = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
 
 // ---------- the sandbox table ----------
@@ -75,7 +75,7 @@ stage.append(h('p', { class: 'lab-stage-help' }, t('lab.sandboxHelp')), tableHos
 const countEl = h('span', { class: 'lab-count' });
 const applyId = 'lab-apply-label';
 const applyToggle = P.Toggle({ checked: labState().apply, labelledBy: applyId, onChange: (v) => { setLab({ apply: v }); refresh(); } });
-const tabs = ['motion', 'theme', 'flags'].map((id) => h('button', {
+const tabs = ['controls', 'motion', 'theme', 'flags'].map((id) => h('button', {
   type: 'button', role: 'tab', class: 'lab-tab', 'data-tab': id, onclick: () => { tab = id; renderPanel(); },
 }, t('lab.tabs.' + id)));
 const header = h('header', { class: 'lab-head' },
@@ -201,12 +201,18 @@ function themePanel() {
 function flagsPanel() {
   return [
     h('section', { class: 'lab-group' }, h('h3', {}, t('lab.tabs.flags')), h('p', { class: 'lab-note' }, t('lab.flagsHelp')), knobRow(tunable('share.format'))),
+  ];
+}
+
+/** Every way of playing in one place, next to the sandbox table: tweak while the recorder runs. */
+function controlsPanel() {
+  const knobs = (group) => TUNABLES.filter((k) => k.group === group).map(knobRow);
+  return [
+    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.recorder')), h('p', { class: 'lab-note' }, t('lab.groupNote.recorder')), knobs('recorder')),
+    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.desk')), h('p', { class: 'lab-note' }, t('lab.groupNote.desk')), knobs('desk')),
+    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.input')), knobs('input')),
     h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.trackpad')), h('p', { class: 'lab-note' }, t('lab.groupNote.trackpad')),
       TUNABLES.filter((k) => k.group === 'trackpad').map(knobRow)),
-    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.desk')), h('p', { class: 'lab-note' }, t('lab.groupNote.desk')),
-      TUNABLES.filter((k) => k.group === 'desk').map(knobRow)),
-    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.recorder')), h('p', { class: 'lab-note' }, t('lab.groupNote.recorder')),
-      TUNABLES.filter((k) => k.group === 'recorder').map(knobRow)),
   ];
 }
 
@@ -235,7 +241,7 @@ function renderPanel() {
   tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   sample.hidden = tab !== 'theme';
   if (tab !== 'theme') document.documentElement.setAttribute('data-theme', view === 'dark' ? 'dark' : 'light');
-  const body = tab === 'motion' ? motionPanel() : tab === 'theme' ? themePanel() : flagsPanel();
+  const body = tab === 'controls' ? controlsPanel() : tab === 'motion' ? motionPanel() : tab === 'theme' ? themePanel() : flagsPanel();
   panel.replaceChildren(...body, ...exportPanel());
   refresh();
 }

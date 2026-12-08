@@ -614,7 +614,8 @@
     "tabs": {
       "motion": "Drag & motion",
       "theme": "Theme & type",
-      "flags": "Flags"
+      "flags": "Flags",
+      "controls": "Controls"
     },
     "applyToGames": "Apply to my games",
     "applyHelp": "While it’s on, your games use these values, show LAB, and don’t count toward stats or your streak.",
@@ -649,7 +650,7 @@
       "drop": "A dragged card springs into place, overshooting before it settles.",
       "auto": "One after another and smooth, never springy.",
       "trackpad": "Try it on a phone: a pad appears under the sandbox table. One finger moves the brass cursor; tap (or tap a second finger) to click a card or pile; tap, then touch and hold to drag, or hold a second finger and move the first. Sandbox only for now.",
-      "desk": "For a Mac trackpad or a mouse, in every game. Hover outlines what you’d pick up. A two-finger click, or a Force Click in Safari, plays that card to its best spot. A two-finger swipe undoes, like Back; if it fires the wrong way, flip the direction. Pinch steps the card size.",
+      "desk": "For a Mac trackpad or a mouse, in every game. Hover outlines what you’d pick up. A two-finger click, or a Force Click in Safari, plays that card to its best spot. Two fingers: Swipe to undo (fingers right, like Back; flip it if it fires the wrong way), or Move the card: point at a card and move two fingers, and it drops when they stop or when you click; on empty felt a swipe still undoes. Pinch steps the card size.",
       "recorder": "Shows a Rec pill on every page. Start, play, tap Mark to note what you expected, then Copy and paste the log into chat. It records your clicks, drags, swipes, pinches and keys next to what the game did, plus the deal and moves. Nothing leaves this device."
     },
     "knob": {
@@ -673,7 +674,10 @@
       "desk_hover": "Hover",
       "desk_secondary": "Two-finger click",
       "desk_force": "Force Click",
-      "desk_swipe": "Two-finger swipe to undo",
+      "desk_swipe": "Undo swipe direction",
+      "desk_twoFinger": "Two fingers on the trackpad",
+      "desk_dragSpeed": "Two-finger drag speed",
+      "desk_dropMs": "Drop after fingers stop",
       "desk_pinch": "Pinch",
       "rec_mode": "Record inputs"
     },
@@ -693,7 +697,9 @@
       "best": "Plays the card",
       "cards": "Card size",
       "right": "Fingers right",
-      "left": "Fingers left"
+      "left": "Fingers left",
+      "undo": "Swipe to undo",
+      "drag": "Move the card"
     },
     "unit": {
       "px": "{v} px",
