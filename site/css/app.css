@@ -27,6 +27,8 @@ a { color: inherit; }
 /* Setting: Game bar at the bottom. The board stays below the status bar; the bar sits over the home indicator. */
 html[data-bar="bottom"] .pa-game > .pl-fc > .pl-bar { order: 2; margin-top: auto; }
 html[data-bar="bottom"] .pr-board .pl-fc > .pl-bar { order: 2; }
+/* With the bar at the bottom, toasts sit above it instead of over its buttons. */
+html[data-bar="bottom"] .pa-toast { bottom: calc(max(var(--space-6), env(safe-area-inset-bottom)) + 128px); }
 .pa-game .pl-card { touch-action: none; cursor: grab; }
 .pa-game [data-pile] { outline: none; border-radius: var(--radius-card); }
 .pa-game [data-pile]:focus-visible { box-shadow: 0 0 0 2px var(--felt), 0 0 0 4px var(--focus-felt); }

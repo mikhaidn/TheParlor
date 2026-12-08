@@ -20,6 +20,8 @@ import { tune, labActive, labState, isLabPage } from './lab.js';
 
 // Drag threshold, double-tap window and drop rule are Parlor Lab tunables (site/js/lab.js).
 
+const LOW_TOP = 0.36; // Table position Low: where the top row of cards starts, as a share of the screen height
+
 let toastEl, toastTimer;
 /** A short message at the bottom of the screen. action: { label, onClick } adds a button (e.g. Undo). */
 export function toast(msg, action) {
@@ -311,8 +313,28 @@ export function mountGame(host, o) {
     if (s.play.nextCards) markNextCards(table);
     markRanks(table);
     if (focusPid) host.querySelector(`[data-pile="${focusPid}"]`)?.focus({ preventScroll: true });
+    placeBoard();
     animateFrom(rects, anim);
   }
+
+  /**
+   * Setting "Table position: Low": the cards start about a third of the way down the screen and the
+   * bar sits at the bottom. When the columns grow long enough to reach the bar, the board moves up
+   * just enough to fit, so nothing goes under the bar or off the screen.
+   */
+  function placeBoard() {
+    const board = host.querySelector('.pl-board');
+    if (!board) return;
+    board.style.marginTop = '';
+    if (getSettings().appearance.tablePosition !== 'low') return;
+    const bar = host.querySelector('.pl-bar');
+    const r = board.getBoundingClientRect();
+    const room = (bar ? bar.getBoundingClientRect().top : innerHeight) - 16 - r.bottom;
+    const want = innerHeight * LOW_TOP - r.top;
+    const offset = Math.max(0, Math.min(want, room));
+    if (offset > 0) board.style.marginTop = Math.round(offset) + 'px';
+  }
+  addEventListener('resize', placeBoard);
 
   /**
    * "Highlight next cards" setting: for each suit, the lowest card that isn't home yet (one above
@@ -725,6 +747,7 @@ export function mountGame(host, o) {
       stopClock(); save();
       document.removeEventListener('visibilitychange', onVisibility);
       removeEventListener('pagehide', save);
+      removeEventListener('resize', placeBoard);
       host.replaceChildren();
     },
   };

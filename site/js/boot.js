@@ -13,7 +13,9 @@ const NEXT_CARDS = { key: 'nextCards', label: 'nextCards', type: 'toggle', def: 
 const BAR_POSITION = { key: 'barPosition', label: 'barPosition', type: 'choice', options: [['top', 'top'], ['bottom', 'bottom']], def: 'top' };
 const RANK_COLORS = { key: 'rankColors', label: 'rankColors', type: 'toggle', def: false };
 const WIN_ANIMATION = { key: 'winAnimation', label: 'winAnimation', type: 'toggle', def: true };
-const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['appearance', BAR_POSITION, 'cardSize'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
+// Low: the cards start mid-screen and the bar sits at the bottom (lying down, one-handed).
+const TABLE_POSITION = { key: 'tablePosition', label: 'tablePosition', type: 'choice', options: [['top', 'top'], ['low', 'low']], def: 'top' };
+const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
 for (const [group, row, after] of ADDED_ROWS) {
   const g = P.settings.schema.find((x) => x.id === group);
   if (g && !g.rows.some((r) => r.key === row.key)) {
@@ -51,7 +53,9 @@ export function setSettings(next) {
 // The design system applies its own settings; the app's extra appearance rows are applied here.
 function applyAll() {
   P.settings.apply(settings);
-  document.documentElement.setAttribute('data-bar', settings.appearance.barPosition === 'bottom' ? 'bottom' : 'top');
+  const low = settings.appearance.tablePosition === 'low';
+  document.documentElement.setAttribute('data-bar', low || settings.appearance.barPosition === 'bottom' ? 'bottom' : 'top');
+  document.documentElement.setAttribute('data-table-pos', low ? 'low' : 'top');
   document.documentElement.toggleAttribute('data-rank-colors', !!settings.appearance.rankColors);
 }
 
@@ -67,6 +71,9 @@ export async function boot(root) {
   BAR_POSITION.label = t('settingsRows.barPosition');
   BAR_POSITION.help = t('settingsRows.barPositionHelp');
   BAR_POSITION.options = [['top', t('settingsRows.barTop')], ['bottom', t('settingsRows.barBottom')]];
+  TABLE_POSITION.label = t('settingsRows.tablePosition');
+  TABLE_POSITION.help = t('settingsRows.tablePositionHelp');
+  TABLE_POSITION.options = [['top', t('settingsRows.tableTop')], ['low', t('settingsRows.tableLow')]];
   for (const row of [RANK_COLORS, WIN_ANIMATION]) { row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help'); }
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => P.settings.apply(settings));
 
