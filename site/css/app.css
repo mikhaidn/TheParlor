@@ -7,6 +7,8 @@
 @font-face { font-family: 'Instrument Sans'; font-weight: 600; font-display: swap; src: url(../fonts/instrument-sans-latin-600-normal.woff2) format('woff2'); }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* The notch / Dynamic Island: content starts a little below the status-bar inset, not flush with it. */
+:root { --pa-safe-top: calc(env(safe-area-inset-top, 0px) + var(--space-2)); }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font: 400 15px/22px var(--font-ui); color: var(--ink); background: var(--surface); -webkit-tap-highlight-color: transparent; }
 body.on-felt { background: var(--felt); color: var(--on-felt); overscroll-behavior: none; }
@@ -16,7 +18,9 @@ a { color: inherit; }
 
 /* ---------- the table ---------- */
 .pa-game { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-.pa-game > .pl-fc { flex: 1; padding-top: max(var(--space-4), env(safe-area-inset-top)); }
+.pa-game > .pl-fc { flex: 1; padding-top: max(var(--space-4), var(--pa-safe-top)); }
+/* Sheets never slide under the notch / Dynamic Island or the home indicator. */
+.pl-scrim { padding: max(var(--space-4), var(--pa-safe-top)) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left)); }
 .pa-game .pl-board { position: relative; }
 .pa-game .pl-card { touch-action: none; cursor: grab; }
 .pa-game [data-pile] { outline: none; border-radius: var(--radius-card); }
@@ -45,7 +49,7 @@ a { color: inherit; }
 /* ---------- chrome pages (launcher, daily today) ---------- */
 .pa-page {
   max-width: 960px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; gap: var(--space-6);
-  padding: max(var(--space-6), env(safe-area-inset-top)) max(var(--space-6), env(safe-area-inset-right)) max(var(--space-6), env(safe-area-inset-bottom)) max(var(--space-6), env(safe-area-inset-left));
+  padding: max(var(--space-6), var(--pa-safe-top)) max(var(--space-6), env(safe-area-inset-right)) max(var(--space-6), env(safe-area-inset-bottom)) max(var(--space-6), env(safe-area-inset-left));
 }
 .pa-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .pa-brand { display: flex; align-items: center; gap: var(--space-3); text-decoration: none; }
@@ -81,7 +85,7 @@ a { color: inherit; }
 .pa-btn-felt:focus-visible { outline-color: var(--focus-felt); }
 
 /* ---------- Daily: Today (design/daily/Main.dc.html) ---------- */
-.pd-today { max-width: 480px; gap: 14px; padding-top: max(20px, env(safe-area-inset-top)); }
+.pd-today { max-width: 480px; gap: 14px; padding-top: max(20px, var(--pa-safe-top)); }
 .pd-today .pa-suite-title { font-size: 28px; line-height: 32px; }
 .pd-hero { background: var(--felt); color: var(--on-felt); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .pd-hero .pa-label { color: var(--on-felt-muted); }
@@ -108,7 +112,7 @@ a { color: inherit; }
 
 /* ---------- Daily: Solved (design/daily/Result.dc.html) ---------- */
 .pd-result { min-height: 100dvh; background: var(--felt); color: var(--on-felt); display: flex; flex-direction: column; }
-.pd-result-bar { background: var(--felt-deep); display: flex; align-items: center; justify-content: space-between; padding: max(8px, env(safe-area-inset-top)) 12px 8px 20px; }
+.pd-result-bar { background: var(--felt-deep); display: flex; align-items: center; justify-content: space-between; padding: max(8px, var(--pa-safe-top)) 12px 8px 20px; }
 .pd-result-bar b { font: 600 20px/26px var(--font-display); }
 .pd-result-bar span { font: 400 15px/26px var(--font-ui); color: var(--on-felt-muted); }
 .pd-x { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; background: transparent; color: var(--on-felt); border-radius: var(--radius-md); cursor: pointer; }
@@ -159,7 +163,7 @@ a { color: inherit; }
 .pd-hero-text { display: flex; flex-direction: column; gap: 4px; }
 .pd-week-card { text-decoration: none; color: inherit; }
 .pd-week-card:focus-visible { outline: 2px solid var(--focus-chrome); outline-offset: 2px; }
-.pd-cal { max-width: 480px; gap: 14px; padding-top: max(12px, env(safe-area-inset-top)); }
+.pd-cal { max-width: 480px; gap: 14px; padding-top: max(12px, var(--pa-safe-top)); }
 .pd-back { padding-left: 0; }
 .pd-cal-title { margin: 0; font: 600 28px/32px var(--font-display); letter-spacing: -0.01em; }
 .pd-stats-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -228,7 +232,7 @@ a { color: inherit; }
 
 /* ---------- Replays: the gate (design/daily: Opening a replay) ---------- */
 .pr-gate { min-height: 100dvh; box-sizing: border-box; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px;
-  padding: max(12px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); color: var(--on-felt); }
+  padding: max(12px, var(--pa-safe-top)) 20px max(24px, env(safe-area-inset-bottom)); color: var(--on-felt); }
 .pr-back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; min-height: var(--tap-min); padding-right: 8px; font: 600 15px/20px var(--font-ui); color: var(--on-felt); text-decoration: none; }
 .pr-back:focus-visible { outline: 2px solid var(--focus-felt); outline-offset: 2px; border-radius: var(--radius-md); }
 .pr-head { display: flex; flex-direction: column; gap: 6px; }
@@ -252,7 +256,7 @@ a { color: inherit; }
 
 /* ---------- Replays: the viewer (design/daily: Replay viewer) ---------- */
 .pr-viewer { min-height: 100dvh; display: flex; flex-direction: column; }
-.pr-back-felt { margin: max(8px, env(safe-area-inset-top)) 0 0 12px; }
+.pr-back-felt { margin: max(8px, var(--pa-safe-top)) 0 0 12px; }
 .pr-board { flex: 1; }
 .pr-board .pl-fc { padding-top: var(--space-2); }
 .pr-board .pl-bar-actions { display: none; }
@@ -297,7 +301,7 @@ a { color: inherit; }
 /* ---------- Parlor Lab (design/daily: Lab, LabTheme) ---------- */
 .lab-body { margin: 0; background: var(--surface); color: var(--ink); font-family: var(--font-ui); }
 .lab-head { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
-  padding: max(8px, env(safe-area-inset-top)) 20px 8px; background: #1d1f1e; color: #f4efe3; }
+  padding: max(8px, var(--pa-safe-top)) 20px 8px; background: #1d1f1e; color: #f4efe3; }
 .lab-brand { display: flex; align-items: center; gap: 10px; }
 .lab-brand-name { font: 600 22px/28px var(--font-display); color: #f4efe3; text-decoration: none; }
 .lab-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 4px; background: var(--brass); color: var(--on-brass); font: 600 12px/16px var(--font-ui); letter-spacing: 0.08em; }
