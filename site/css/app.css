@@ -405,7 +405,7 @@ html[data-rank-colors][data-theme="dark"] .pl-card.is-next { background: #e6cf86
 .pa-cursor.is-down { background: rgba(212, 173, 85, 0.5); }
 
 /* Trackpad in games (Settings → Play → Trackpad): under the board, above a bottom bar. */
-.pa-game > .pl-fc > .pa-trackpad { order: 1; position: static; margin-top: auto; height: 160px; }
+.pa-game > .pl-fc > .pa-trackpad { order: 1; position: static; flex: 1 1 160px; min-height: 160px; height: auto; }
 html[data-bar="bottom"] .pa-game > .pl-fc:has(> .pa-trackpad) > .pl-bar { margin-top: 0; }
 
 /* What's left in the stock: Spider's deals, Klondike's cards. */
@@ -422,3 +422,10 @@ html[data-bar="bottom"] .pa-game > .pl-fc:has(> .pa-trackpad) > .pl-bar { margin
 .pa-free-board > .pl-pile { min-height: 0; }
 /* Pyramid's covered cards: dimmed but opaque, so overlapping cards don't show through each other. */
 .pa-free-board > .pl-card.is-disabled { opacity: 1; filter: brightness(0.62) saturate(0.7); }
+
+/* Sheets: a clearer close button, and a "Done" footer on long sheets (Settings, rules). */
+.pl-sheet .pl-sheet-head .pl-icon-btn { background: var(--surface); color: var(--ink); border-radius: 50%; box-shadow: 0 0 0 1px var(--hairline) inset; }
+.pl-sheet .pl-sheet-head .pl-icon-btn svg { width: 22px; height: 22px; stroke-width: 2; }
+.pa-sheet-done { justify-content: stretch; }
+.pa-sheet-done .pl-btn { flex: 1; }
+body:has(.pl-scrim) .pa-cursor { display: none; } /* a sheet is open: the cursor only steers the table */

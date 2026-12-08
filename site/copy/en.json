@@ -17,6 +17,7 @@
     "nextDealIn": "Next deal in {time}",
     "freecell": "FreeCell",
     "close": "Close",
+    "done": "Done",
     "restart": "Restart deal"
   },
 
