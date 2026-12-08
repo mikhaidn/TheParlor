@@ -16,6 +16,7 @@ import { statsGroup } from './stats-file.js';
 import { t, tp, dsText, localize } from './strings.js';
 import { attachTrackpad } from './trackpad.js';
 import { note, setContext } from './recorder.js';
+import { addDwellTarget } from './dwell.js';
 import { encode as encodeReplay } from './replay-code.js';
 import { MOTION, springEase, reduceMotion } from './motion.js';
 import { tune, labActive, labState, isLabPage } from './lab.js';
@@ -365,6 +366,7 @@ export function mountGame(host, o) {
   }
 
   function render(rects, anim) {
+    closePop();
     const s = getSettings();
     const stats = [];
     if (s.play.showTimer) stats.push({ label: t('common.time'), value: formatTime(now()) });
@@ -769,6 +771,84 @@ export function mountGame(host, o) {
     return { pid, index: i < 0 ? real.length - 1 : real.length - cards.length + i, el: pe };
   }
 
+  // ---------- hover to click (dwell.js, Lab → Controls): resting on a card opens its moves ----------
+  // The popup lists every place the card (or run) can go; resting on an option, or clicking it,
+  // makes that move, and its destination glows meanwhile. Buttons are dwell-clicked by dwell.js.
+  let pop = null;
+  const topEl = (pid) => {
+    const el = host.querySelector(`[data-pile="${pid}"]`);
+    if (!el) return null;
+    return el.classList.contains('pl-pile') ? ([...el.querySelectorAll(':scope > .pl-card')].pop() || el) : el;
+  };
+  const nameAt = (pid) => (topEl(pid) && topEl(pid).getAttribute('aria-label')) || '';
+  function unglow() { host.querySelectorAll('.pa-dwell-target').forEach((x) => x.classList.remove('pa-dwell-target')); }
+  function closePop() { if (pop) { pop.el.remove(); pop = null; unglow(); } }
+  function movesFor(loc) {
+    const out = [], seen = new Set();
+    const order = { home: 0, play: 0, pair: 1, on: 1, cell: 2, empty: 3 };
+    for (const to of engine.allPiles(state)) {
+      if (to === loc.pid) continue;
+      const r = engine.check(state, loc.pid, loc.index, to);
+      if (!r.ok) continue;
+      const dest = r.to || to, zone = dest.split('.')[0], empty = !engine.pile(state, dest).length;
+      const kind = zone === engine.zones.foundation ? 'home' : engine.game === 'tripeaks' ? 'play' : engine.game === 'pyramid' ? 'pair'
+        : zone === engine.zones.cell ? 'cell' : empty ? 'empty' : 'on';
+      const k = kind === 'cell' || kind === 'empty' ? kind : dest; // one free cell, one empty column
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ to: dest, kind, label: kind === 'on' || kind === 'pair' ? t('dwell.' + kind, { card: nameAt(dest) }) : t('dwell.' + kind) });
+    }
+    return out.sort((a, b) => order[a.kind] - order[b.kind]);
+  }
+  function openPop(loc) {
+    closePop();
+    const opts = movesFor(loc);
+    const pe = host.querySelector(`[data-pile="${loc.pid}"]`);
+    const drawn = pe.classList.contains('pl-pile') ? [...pe.querySelectorAll(':scope > .pl-card')] : [pe];
+    const cardEl = drawn[Math.max(0, loc.index - (engine.pile(state, loc.pid).length - drawn.length))] || pe;
+    const el = document.createElement('div');
+    el.className = 'pa-dwell-pop';
+    el.setAttribute('role', 'menu');
+    el.appendChild(Object.assign(document.createElement('p'), { className: 'pa-dwell-title', textContent: opts.length ? t('dwell.canGo', { card: cardEl.getAttribute('aria-label') || '' }) : t('dwell.none') }));
+    opts.forEach((o, i) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pa-dwell-opt' + (i === 0 ? ' is-best' : ''), textContent: o.label });
+      b.setAttribute('role', 'menuitem');
+      b.addEventListener('pointerenter', () => { unglow(); topEl(o.to)?.classList.add('pa-dwell-target'); });
+      b.addEventListener('pointerleave', unglow);
+      b.addEventListener('click', () => { closePop(); selection = null; clearHint(); commit({ from: loc.pid, index: loc.index, to: o.to }, null, { why: 'hover menu' }); });
+      el.appendChild(b);
+    });
+    document.body.appendChild(el);
+    const r = cardEl.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    let x = r.right + 8;
+    if (x + w > innerWidth - 8) x = r.left - w - 8;
+    el.style.left = Math.max(8, x) + 'px';
+    el.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px';
+    pop = { el, loc, awayAt: 0 };
+  }
+  // The popup closes once the pointer has been away from it and its card for a moment.
+  const popAway = (e) => {
+    if (!pop) return;
+    const here = pop.el.contains(e.target) || (e.target.closest && e.target.closest(`[data-pile="${pop.loc.pid}"]`));
+    if (here) { pop.awayAt = 0; return; }
+    if (!pop.awayAt) pop.awayAt = performance.now();
+    else if (performance.now() - pop.awayAt > 900) closePop();
+  };
+  const popDown = (e) => { if (pop && !pop.el.contains(e.target)) closePop(); };
+  const popKey = (e) => { if (e.key === 'Escape') closePop(); };
+  addEventListener('pointermove', popAway, { passive: true });
+  addEventListener('pointerdown', popDown, true);
+  addEventListener('keydown', popKey);
+  const offDwell = addDwellTarget((el) => {
+    if (!host.contains(el) || !(el.closest && el.closest('.pl-board [data-pile]'))) return undefined; // not a pile: buttons etc.
+    const loc = locate(el);
+    if (!loc || won) return null;
+    if (isStock(loc.pid)) return { key: 'stock', fire: () => useStock() };
+    if (loc.index < 0 || !engine.canPickUp(state, loc.pid, loc.index)) return null;
+    if (pop && pop.loc.pid === loc.pid && pop.loc.index === loc.index) return null;
+    return { key: `card:${loc.pid}:${loc.index}:${moves.length}`, fire: () => openPop(loc) };
+  });
+
   /** Tap the stock: draw (Klondike), redeal the waste, or deal a row (Spider). */
   function useStock() {
     if (won || !engine.stockMove) return;
@@ -1160,6 +1240,8 @@ export function mountGame(host, o) {
       removeEventListener('pagehide', save);
       removeEventListener('resize', placeBoard);
       trackpad?.destroy();
+      offDwell(); closePop();
+      removeEventListener('pointermove', popAway); removeEventListener('pointerdown', popDown, true); removeEventListener('keydown', popKey);
       host.replaceChildren();
     },
   };

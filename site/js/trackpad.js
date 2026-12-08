@@ -36,28 +36,41 @@ export function attachTrackpad(table, pad, opts) {
   let pendingClick = null;   // a tap's click, waiting TAP_WAIT for a second touch
   let second = null;         // the touch after a tap: { hold timer, dragging }
 
-  const bounds = () => (table.querySelector('.pl-board') || table).getBoundingClientRect();
+  // The cursor reaches the whole table, bar included (Undo, Hint, Menu), and stays on screen.
+  const bounds = () => {
+    const r = table.getBoundingClientRect();
+    return { left: Math.max(0, r.left), top: Math.max(0, r.top), right: Math.min(innerWidth, r.right), bottom: Math.min(innerHeight, r.bottom), width: r.width, height: r.height };
+  };
   function place() {
     const b = bounds();
-    if (!placed) { x = b.left + b.width / 2; y = b.top + b.height / 3; placed = true; }
+    if (!placed) { const bd = (table.querySelector('.pl-board') || table).getBoundingClientRect(); x = bd.left + bd.width / 2; y = bd.top + bd.height / 3; placed = true; }
     x = Math.max(b.left, Math.min(b.right - 1, x));
     y = Math.max(b.top, Math.min(b.bottom - 1, y));
     cursor.style.transform = `translate(${x}px, ${y}px)`;
     cursor.classList.toggle('is-down', pressed);
   }
 
+  // What's under the cursor: the topmost thing that isn't the cursor, a dwell ring or the pad itself.
+  // Only the table and what floats over it (move popups, sheets) count: a sticky page header over the
+  // table is skipped.
+  const under = () => document.elementsFromPoint(x, y).find((el) => !el.closest('.pa-cursor, .pa-dwell, .pa-trackpad')
+    && (table.contains(el) || el.closest('.pa-dwell-pop, .pl-scrim'))) || table;
   function send(type) {
-    // The topmost thing under the cursor that belongs to the table (a sticky header may sit over it).
-    const target = document.elementsFromPoint(x, y).find((el) => table.contains(el)) || table;
+    const target = under();
     target.dispatchEvent(new PointerEvent(type, {
       bubbles: true, cancelable: true, composed: true,
       clientX: x, clientY: y, pointerId: PID, pointerType: 'mouse', isPrimary: true,
-      button: 0, buttons: type === 'pointerup' ? 0 : 1,
+      button: 0, buttons: type === 'pointerup' || !pressed ? 0 : 1,
     }));
   }
   const press = () => { if (pressed) return; pressed = true; send('pointerdown'); place(); };
   const release = () => { if (!pressed) return; pressed = false; send('pointerup'); place(); };
-  const click = () => { press(); release(); };
+  // A click also presses buttons (Undo, menu items, popup choices): they listen for clicks, not pointers.
+  const click = () => {
+    press(); release();
+    const b = under().closest('button:not([disabled]), a[href], [role="button"]:not([data-pile]), [role="menuitem"], [role="radio"], [role="switch"], [role="tab"]');
+    if (b) b.click();
+  };
 
   pad.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -88,7 +101,7 @@ export function attachTrackpad(table, pad, opts) {
     const k = opts().speed;
     x += dx * k; y += dy * k;
     place();
-    if (pressed) send('pointermove');
+    send('pointermove'); // while pressed it drags; otherwise it hovers (hover outlines, hover to click)
   });
   function lift(e) {
     const f = fingers.get(e.pointerId);

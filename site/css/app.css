@@ -452,3 +452,18 @@ html:has(.pa-game) { overscroll-behavior-x: none; } /* a sideways swipe on a tab
 .pa-rec-btn[hidden] { display: none; }
 .pa-rec-sheet { position: fixed; inset: 10% 8px auto; z-index: 90; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); }
 .pa-rec-text { height: 50vh; font: 12px/16px ui-monospace, monospace; }
+
+/* Hover to click (site/js/dwell.js): a brass ring fills around the pointer; resting on a card opens its moves. */
+.pa-dwell { position: fixed; left: 0; top: 0; z-index: 95; width: 32px; height: 32px; margin: -16px 0 0 -16px; pointer-events: none; }
+.pa-dwell[hidden] { display: none; }
+.pa-dwell svg { transform: rotate(-90deg); }
+.pa-dwell-track { fill: none; stroke: rgba(0, 0, 0, 0.35); stroke-width: 5; }
+.pa-dwell-fill { fill: none; stroke: var(--brass); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 75.4; stroke-dashoffset: 75.4; }
+.pa-dwell.is-filling .pa-dwell-fill { animation: pa-dwell-fill var(--dwell-ms) linear forwards; }
+@keyframes pa-dwell-fill { to { stroke-dashoffset: 0; } }
+.pa-dwell-pop { position: fixed; z-index: 60; min-width: 168px; max-width: 260px; padding: 8px; border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; gap: 6px; }
+.pa-dwell-title { margin: 0; padding: 2px 4px; font: 600 12px/16px var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
+.pa-dwell-opt { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 600 15px/20px var(--font-ui); text-align: left; cursor: pointer; }
+.pa-dwell-opt.is-best { background: var(--brass); border-color: var(--brass); color: #2a2110; }
+.pa-dwell-opt:hover { box-shadow: 0 0 0 2px var(--focus-chrome); }
+.pa-dwell-target { box-shadow: 0 0 0 2px #e8c35a, 0 0 14px 3px rgba(232, 195, 90, 0.75) !important; }

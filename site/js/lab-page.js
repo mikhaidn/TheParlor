@@ -209,6 +209,7 @@ function controlsPanel() {
   const knobs = (group) => TUNABLES.filter((k) => k.group === group).map(knobRow);
   return [
     h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.recorder')), h('p', { class: 'lab-note' }, t('lab.groupNote.recorder')), knobs('recorder')),
+    h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.dwell')), h('p', { class: 'lab-note' }, t('lab.groupNote.dwell')), knobs('dwell')),
     h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.desk')), h('p', { class: 'lab-note' }, t('lab.groupNote.desk')), knobs('desk')),
     h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.input')), knobs('input')),
     h('section', { class: 'lab-group' }, h('h3', {}, t('lab.group.trackpad')), h('p', { class: 'lab-note' }, t('lab.groupNote.trackpad')),
