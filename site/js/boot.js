@@ -2,7 +2,8 @@
 import { initPWA } from './pwa.js';
 import { track } from './analytics.js';
 import { loadCopy, localizeDesignSystem, t } from './strings.js';
-import { applyLab } from './lab.js';
+import { applyLab, recorderOn } from './lab.js';
+import { showRecorder } from './recorder.js';
 
 export const P = window.Parlor;
 
@@ -94,6 +95,7 @@ export async function boot(root) {
     } catch { /* offline before first cache: built-ins still work */ }
   }));
   applyAll(); // again, now that pack decks/tables exist
+  if (recorderOn()) showRecorder();
 
   initPWA(root);
   track('page_view', {

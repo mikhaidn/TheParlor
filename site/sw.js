@@ -2,7 +2,7 @@
    The asset list and BUILD below are written by tools/build.mjs — run it after changing files. */
 
 // <build>
-const BUILD = "7ee9802";
+const BUILD = "525ba12";
 const ASSETS = [
   "./",
   "./daily/",
@@ -49,6 +49,7 @@ const ASSETS = [
   "./js/motion.js",
   "./js/peaks.js",
   "./js/pwa.js",
+  "./js/recorder.js",
   "./js/replay-code.js",
   "./js/replay-view.js",
   "./js/share.js",

@@ -37,6 +37,14 @@ export const TUNABLES = [
   { group: 'trackpad', key: 'trackpad.mode', def: 'off', options: ['off', 'on'] },
   { group: 'trackpad', key: 'trackpad.speed', def: 2.2, min: 1, max: 4, step: 0.1, unit: 'x' },
   { group: 'trackpad', key: 'trackpad.click', def: 'tapOrSecond', options: ['tapOrSecond', 'secondOnly'] },
+  // Mac trackpad and mouse (site/js/table.js): on by default; only mouse/trackpad pointers use them.
+  { group: 'desk', key: 'desk.hover', def: 'on', options: ['on', 'off'] },
+  { group: 'desk', key: 'desk.secondary', def: 'best', options: ['best', 'off'] },
+  { group: 'desk', key: 'desk.force', def: 'best', options: ['best', 'off'] },
+  { group: 'desk', key: 'desk.swipe', def: 'right', options: ['right', 'left', 'off'] },
+  { group: 'desk', key: 'desk.pinch', def: 'cards', options: ['cards', 'off'] },
+  // The input recorder (site/js/recorder.js): its pill shows on every page while this is on.
+  { group: 'recorder', key: 'rec.mode', def: 'off', options: ['off', 'on'] },
 ];
 export const GROUPS = ['input', 'lift', 'drop', 'auto', 'other', 'layout'];
 
@@ -177,3 +185,6 @@ export function contrast(a, b) {
   const x = lum(a), y = lum(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
+
+/** The recorder pill shows on every page while Lab is on and Record inputs is on (not only with Apply). */
+export const recorderOn = (s = labState()) => !!s.on && s.v['rec.mode'] === 'on';
