@@ -42,7 +42,9 @@
     "bakersTitle": "Baker’s Game",
     "bakersMeta": "FreeCell, built by suit",
     "klondikeMeta": "Draw one or draw three",
-    "spiderMeta": "One, two or four suits"
+    "spiderMeta": "One, two or four suits",
+    "tripeaksMeta": "Up or down one, three peaks to clear",
+    "pyramidMeta": "Pairs that add up to 13"
   },
 
   "table": {
@@ -449,6 +451,12 @@
     "spiderTitle": "Spider — Parlor",
     "spiderDescription": "Spider solitaire with one, two or four suits.",
     "spiderTable": "Spider table",
+    "tripeaksTitle": "TriPeaks — Parlor",
+    "tripeaksDescription": "TriPeaks solitaire: clear three peaks one rank at a time.",
+    "tripeaksTable": "TriPeaks table",
+    "pyramidTitle": "Pyramid — Parlor",
+    "pyramidDescription": "Pyramid solitaire: clear the pyramid in pairs that add up to 13.",
+    "pyramidTable": "Pyramid table",
     "labTitle": "Lab — Parlor",
     "labDescription": "Tunables and a sandbox for Parlor."
   },
@@ -522,7 +530,18 @@
 
   "games": {
     "klondike": "Klondike",
-    "spider": "Spider"
+    "spider": "Spider",
+    "tripeaks": "TriPeaks",
+    "pyramid": "Pyramid"
+  },
+
+  "peaks": {
+    "covered": "That card is still covered.",
+    "notFree": "That card can’t be played.",
+    "toWaste": "Cards go onto the waste pile.",
+    "notAdjacent": "It has to be one higher or lower than the waste card.",
+    "kingsAlone": "Only a king goes on its own.",
+    "not13": "Those two don’t add up to 13."
   },
 
   "solitaire": {
@@ -556,6 +575,28 @@
       "stock": "Tap the stock to deal one card onto every column. Every column needs at least one card first.",
       "suitsTitle": "Suits",
       "suits": "Play with one, two or four suits (Settings → Spider). One suit is the gentlest."
+    },
+    "tripeaks": {
+      "title": "How to play TriPeaks",
+      "goalTitle": "Goal",
+      "goal": "Clear all three peaks.",
+      "buildTitle": "Playing a card",
+      "build": "Tap any uncovered card that’s one higher or one lower than the waste card, whatever the suit. It becomes the new waste card. King and ace wrap around.",
+      "emptyTitle": "Covered cards",
+      "empty": "A face-down card turns over once both cards lying on it are gone.",
+      "stockTitle": "The stock",
+      "stock": "Stuck? Tap the stock to turn its next card onto the waste. There’s no second pass."
+    },
+    "pyramid": {
+      "title": "How to play Pyramid",
+      "goalTitle": "Goal",
+      "goal": "Clear the pyramid.",
+      "buildTitle": "Pairs",
+      "build": "Tap two uncovered cards that add up to 13 to clear them: an ace is 1, a jack 11, a queen 12. A king is 13, so it goes with one tap.",
+      "emptyTitle": "Covered cards",
+      "empty": "A card is uncovered when both cards lying on it are gone. It can also pair with the last card covering it.",
+      "stockTitle": "The stock",
+      "stock": "Tap the stock to turn a card onto the waste; its top card pairs like an uncovered card. When the stock runs out, tap it to turn the waste back over."
     }
   },
 

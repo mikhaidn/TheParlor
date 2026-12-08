@@ -2,14 +2,16 @@
    The asset list and BUILD below are written by tools/build.mjs — run it after changing files. */
 
 // <build>
-const BUILD = "be1209f";
+const BUILD = "37bb195";
 const ASSETS = [
   "./",
   "./daily/",
   "./freecell/",
   "./klondike/",
   "./lab/",
+  "./pyramid/",
   "./spider/",
+  "./tripeaks/",
   "./content/packs/bakers-game.pack.json",
   "./content/packs/gilded.pack.json",
   "./content/packs/midnight.pack.json",
@@ -45,6 +47,7 @@ const ASSETS = [
   "./js/lab.js",
   "./js/launcher.js",
   "./js/motion.js",
+  "./js/peaks.js",
   "./js/pwa.js",
   "./js/replay-code.js",
   "./js/replay-view.js",
@@ -62,7 +65,9 @@ const ASSETS = [
   "./parlor/bundle.css",
   "./parlor/bundle.js",
   "./parlor/tokens.css",
+  "./pyramid/index.html",
   "./spider/index.html",
+  "./tripeaks/index.html",
   "./vendor/qrcode.js"
 ];
 // </build>

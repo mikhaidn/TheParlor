@@ -12,7 +12,8 @@ const STAGGER_MAX = 45;     // ms between cards
 const OPEN_AT = 0.7;        // the win screen opens this far through the cascade
 
 /**
- * Run the cascade over a rendered board. foundations: [{ pid, suit, count }].
+ * Run the cascade over a rendered board. foundations: [{ pid, suit, count, cards? }], cards top first
+ * (the real cards, for piles that aren't one suit from ace to king, like a discard pile).
  * Resolves when it's time to open the win screen (early if the player taps).
  * Waits on animation clocks rather than timers, so test playback rates apply.
  */
@@ -36,7 +37,8 @@ export function cascade(host, foundations) {
       const src = board.querySelector(`[data-pile="${f.pid}"]`);
       if (!src) return;
       const r = src.getBoundingClientRect();
-      cards.push({ rank: RANKS[12 - (k % 13)], suit: f.suit, x: r.left, y: r.top, w: r.width, h: r.height, side: i < foundations.length / 2 ? -1 : 1, i });
+      const real = f.cards && f.cards[k];
+      cards.push({ rank: real ? real.rank : RANKS[12 - (k % 13)], suit: real ? real.suit : f.suit, x: r.left, y: r.top, w: r.width, h: r.height, side: i < foundations.length / 2 ? -1 : 1, i });
     });
   }
 

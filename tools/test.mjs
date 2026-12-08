@@ -27,8 +27,9 @@ const NODE = {
   fixtures: 'tests/fixtures.test.mjs',
   'replay-code': 'tests/replay-code.test.mjs',
   solitaire: 'tests/solitaire.test.mjs',
+  peaks: 'tests/peaks.test.mjs',
 };
-const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab', 'solitaire', 'trackpad']; // functions in tests/e2e.py, run in this order
+const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab', 'solitaire', 'trackpad', 'peaks']; // functions in tests/e2e.py, run in this order
 const e2e = (...names) => names.map((n) => 'e2e:' + n);
 const ALL_E2E = e2e(...E2E);
 const ALL = [...Object.keys(NODE), ...ALL_E2E];
@@ -55,7 +56,9 @@ const MAP = [
   [['site/vendor/**'], ['e2e:replays']], // the QR code library
   [['site/js/motion.js'], ['copy', 'e2e:play', 'e2e:calendar', 'e2e:replays']],
   [['site/js/celebrate.js'], ['copy', 'e2e:play', 'e2e:calendar']],
-  [['site/js/solitaire.js', 'site/js/solitaire-page.js', 'site/klondike/**', 'site/spider/**', 'tests/solitaire.test.mjs'], ['copy', 'solitaire', 'e2e:solitaire']],
+  [['site/js/solitaire.js', 'site/klondike/**', 'site/spider/**', 'tests/solitaire.test.mjs'], ['copy', 'solitaire', 'e2e:solitaire']],
+  [['site/js/peaks.js', 'site/tripeaks/**', 'site/pyramid/**', 'tests/peaks.test.mjs'], ['copy', 'peaks', 'e2e:peaks']],
+  [['site/js/solitaire-page.js'], ['copy', 'e2e:solitaire', 'e2e:peaks']],
   [['site/js/launcher.js', 'site/index.html', 'site/icons/**'], ['copy', 'e2e:pwa']],
   [['site/js/freecell-page.js', 'site/freecell/**'], ['copy', 'e2e:play', 'e2e:pwa']],
   // Loaded on every page (service worker, install prompt, events, backups) and the daily pages.

@@ -410,3 +410,15 @@ html[data-bar="bottom"] .pa-game > .pl-fc:has(> .pa-trackpad) > .pl-bar { margin
 
 /* What's left in the stock: Spider's deals, Klondike's cards. */
 .pa-stock-count { position: absolute; right: -6px; bottom: -6px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: var(--felt-deep); color: var(--on-felt); box-shadow: 0 0 0 1px var(--felt-line) inset; font: 600 12px/22px var(--font-ui); text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+/* TriPeaks and Pyramid: a free-position board (freeTable() in table.js). Spots are in card units:
+   --x columns (a card plus a gap), --y card heights. */
+.pl-board.pa-free-board { display: block; position: relative;
+  --bw: calc(var(--cols) * var(--card-width) + (var(--cols) - 1) * var(--gap));
+  width: var(--bw); left: 50%; margin-left: calc(var(--bw) / -2); /* centred even when wider than the table */
+  height: calc(var(--rows) * var(--card-width) * 1.39); }
+.pa-free-board > [data-pile] { position: absolute; margin: 0;
+  left: calc(var(--x) * (var(--card-width) + var(--gap))); top: calc(var(--y) * var(--card-width) * 1.39); }
+.pa-free-board > .pl-pile { min-height: 0; }
+/* Pyramid's covered cards: dimmed but opaque, so overlapping cards don't show through each other. */
+.pa-free-board > .pl-card.is-disabled { opacity: 1; filter: brightness(0.62) saturate(0.7); }

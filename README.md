@@ -4,8 +4,10 @@ Classic card games with one look and one set of controls that work the same with
 
 What's here now:
 
-- **Launcher**: every game as a tile. FreeCell, Baker's Game, Klondike and Spider are playable; Pyramid, TriPeaks and Hearts are marked "Coming soon".
+- **Launcher**: every game as a tile. FreeCell, Baker's Game, Klondike, Spider, Pyramid and TriPeaks are playable; Hearts is marked "Coming soon".
+- **TriPeaks** (tap a card one rank above or below the waste card; king and ace wrap) and **Pyramid** (pairs that add up to 13; kings alone): numbered deals, undo, hints, saved game, stats. Rules in `site/js/peaks.js`; their overlapping layouts are drawn by `freeTable()` in `site/js/table.js` from the engine's free layout.
 - **Klondike** (draw one or three) and **Spider** (one, two or four suits): numbered deals (`?deal=N`, the same layout everywhere), tap the stock to draw / deal, face-down cards turn over as they're uncovered, Spider's finished runs go home by themselves, undo, hints, saved game, stats. Rules in `site/js/solitaire.js`; page in `site/js/solitaire-page.js`. No replay codes or Daily for these yet.
+- **Trackpad** (Settings → Play): a pad under the table steers a cursor; tap or second-finger tap clicks, hold a second finger to drag (`site/js/trackpad.js`; Lab → Flags tunes speed and click style).
 - **Appearance settings**: theme packs (Classic, Parchment, Midnight, Gilded), rank colors (a tint per rank, ace to king), table position Top / Low (cards mid-screen, bar at the bottom), game bar top / bottom, win cascade.
 - **FreeCell**: classic Microsoft-numbered deals (Deal #617 is the same layout everywhere), with undo, hints, safe auto-moves, win stats, and a saved game that survives reloads.
 - **Parlor Daily**: one FreeCell deal a day, the same for everyone and worked out from the date (Daily #1 = Nov 25, 2026). It has a streak, a week strip, a Stats calendar (past days can be played late: they count toward Solved but not the streak), a Solved screen with a share grid, and a text-first share sheet with an image option.
