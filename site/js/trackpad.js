@@ -74,6 +74,10 @@ export function attachTrackpad(table, pad, opts) {
 
   pad.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    // The first finger on the screen (isPrimary) means every earlier finger has lifted, even if its
+    // lift never reached the pad. Forget them, or the pad would treat this finger as a second one
+    // and stop steering for good (seen on iPhone after a win or a new game).
+    if (e.isPrimary && fingers.size) forget();
     try { pad.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 });
     if (lead == null) {
@@ -90,7 +94,15 @@ export function attachTrackpad(table, pad, opts) {
     // A second finger: the mouse button goes down (a quick lift makes it a click, holding drags).
     press();
   });
-  pad.addEventListener('pointermove', (e) => {
+  // Moves and lifts are heard on the whole window, not just the pad: a game re-renders the table on
+  // every move, which takes the pad out of the page for a moment and can lose its pointer capture,
+  // and a sheet (win screen, menu) can open over the pad while a finger is still down.
+  function forget() {
+    fingers.clear(); lead = null;
+    if (second) { clearTimeout(second.hold); second = null; }
+    release();
+  }
+  function onMove(e) {
     const f = fingers.get(e.pointerId);
     if (!f) return;
     e.preventDefault();
@@ -102,7 +114,7 @@ export function attachTrackpad(table, pad, opts) {
     x += dx * k; y += dy * k;
     place();
     send('pointermove'); // while pressed it drags; otherwise it hovers (hover outlines, hover to click)
-  });
+  }
   function lift(e) {
     const f = fingers.get(e.pointerId);
     if (!f) return;
@@ -123,8 +135,9 @@ export function attachTrackpad(table, pad, opts) {
     }
     release();
   }
-  pad.addEventListener('pointerup', lift);
-  pad.addEventListener('pointercancel', lift);
+  addEventListener('pointermove', onMove, { capture: true, passive: false });
+  addEventListener('pointerup', lift, true);
+  addEventListener('pointercancel', lift, true);
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('resize', place);
   addEventListener('scroll', place, { passive: true });
@@ -132,6 +145,10 @@ export function attachTrackpad(table, pad, opts) {
 
   return {
     refresh: place,
-    destroy() { clearTimeout(pendingClick); cursor.remove(); removeEventListener('resize', place); removeEventListener('scroll', place); },
+    destroy() {
+      clearTimeout(pendingClick); cursor.remove();
+      removeEventListener('resize', place); removeEventListener('scroll', place);
+      removeEventListener('pointermove', onMove, { capture: true }); removeEventListener('pointerup', lift, true); removeEventListener('pointercancel', lift, true);
+    },
   };
 }

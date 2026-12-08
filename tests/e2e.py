@@ -527,6 +527,24 @@ async def trackpad():
         k1 = await pg.evaluate("(() => document.querySelectorAll('[data-pile=\"tableau.2\"] > .pl-card').length)()")
         print('trackpad tap-and-hold drag: ghost', ghost2, '| column 3 cards', k0, '→', k1)
         assert ghost2 == 1 and k1 < k0
+        # A lift the pad never hears (iPhone: the table re-renders, or a win/menu sheet covers the pad,
+        # while a finger is down) mustn't leave the pad thinking a finger is still on it.
+        moved = await pg.evaluate(r"""() => {
+          const pad = document.querySelector('.pa-trackpad'), r = pad.getBoundingClientRect();
+          const ev = (el, type, id, x, primary = true) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: r.top + 40, isPrimary: primary }));
+          const curX = () => +/translate\(([-\d.]+)px/.exec(document.querySelector('.pa-cursor').style.transform)[1];
+          const swipe = (id) => { const a = curX(); ev(pad, 'pointerdown', id, r.left + 40); for (let i = 1; i <= 5; i++) ev(pad, 'pointermove', id, r.left + 40 + i * 8); ev(pad, 'pointerup', id, r.left + 80); return curX() - a; };
+          // 1. The lift lands on something else (a sheet over the pad): heard on the window.
+          ev(pad, 'pointerdown', 21, r.left + 40); ev(document.body, 'pointerup', 21, r.left + 40);
+          const afterElsewhere = swipe(22);
+          // 2. The lift never arrives at all: the next first finger starts fresh.
+          ev(pad, 'pointerdown', 23, r.left + 40);
+          const afterLost = swipe(24);
+          return [afterElsewhere, afterLost];
+        }""")
+        print('trackpad after a lift it never heard: cursor moved', moved)
+        assert moved[0] < -20 or moved[0] > 20
+        assert moved[1] < -20 or moved[1] > 20
         print('errors', errs); assert not errs
         await b.close()
 
