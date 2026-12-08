@@ -335,6 +335,7 @@ export function mountGame(host, o) {
       if (!el.getAttribute('aria-label')) { const [z, i] = el.dataset.pile.split('.'); el.setAttribute('aria-label', t('table.pile.' + z, { n: +i + 1 })); }
     });
     tagCards(table, shown);
+    if (engine.zones.waste) table.querySelector(`[data-pile="${engine.zones.waste}.0"]`)?.setAttribute('data-fan', engine.draw === 3 ? 'fan' : 'stack');
     if (s.play.nextCards && engine.nextCards !== false) markNextCards(table);
     markRanks(table);
     if (focusPid) host.querySelector(`[data-pile="${focusPid}"]`)?.focus({ preventScroll: true });
