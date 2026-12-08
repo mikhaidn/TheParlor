@@ -297,8 +297,9 @@ export function createSolitaire(P, rulesId) {
     isWon: (s) => s.foundation.every((p) => p.length === 13),
     /** The card a foundation shows: Spider shows the king of a finished run. */
     foundationFace: (p) => (game === 'spider' ? p[0] : p[p.length - 1]),
-    /** How many waste cards to draw fanned (Klondike draw three shows three). */
-    wasteShown: game === 'klondike' ? (opt.draw === 3 ? 3 : 1) : 0,
+    /** How many waste cards to draw: draw three fans its top three; draw one squares its top two, so
+     *  the next card shows underneath while you drag the top one away. */
+    wasteShown: game === 'klondike' ? (opt.draw === 3 ? 3 : 2) : 0,
     /** Highlight next cards only makes sense where foundations build by suit. */
     nextCards: game === 'klondike',
   };

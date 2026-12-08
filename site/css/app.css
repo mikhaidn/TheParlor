@@ -34,6 +34,8 @@ html[data-bar="bottom"] .pa-toast { bottom: calc(max(var(--space-6), env(safe-ar
 .pa-game [data-pile]:focus-visible { box-shadow: 0 0 0 2px var(--felt), 0 0 0 4px var(--focus-felt); }
 .pa-ghost { position: absolute; z-index: 20; pointer-events: none; margin: 0; will-change: transform; }
 .pa-ghost .pl-card { cursor: grabbing; box-shadow: 0 0 0 1px var(--card-edge) inset, var(--shadow-lift); }
+/* Klondike draw one: the waste's top two cards sit squared, so the next shows while the top is dragged. */
+.pa-game .pl-board > [data-fan="stack"] > .pl-card + .pl-card { margin-left: calc(-1 * var(--pl-w)); }
 
 .pa-toast {
   position: fixed; left: 50%; bottom: max(var(--space-6), env(safe-area-inset-bottom)); z-index: 60;
