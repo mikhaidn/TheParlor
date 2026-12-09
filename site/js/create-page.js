@@ -12,7 +12,7 @@ import { toast } from './table.js';
 import { t, tp } from './strings.js';
 import { getPack, newPackId, savePack, exportPack, themeOf, wav } from './packs.js';
 import { SLOTS, audioContext, playBuffer, previewSlot } from './sound.js';
-import { pixelEditor, PALETTE, mirrorBack, tileBack, tileFelt, courtFaces } from './pixel.js';
+import { pixelEditor, PALETTE, mirrorBack, tileBack, tileFelt, courtFace, courtFaces, CROWNS } from './pixel.js';
 import { cropper } from './crop.js';
 import { recordTake, tidy, bars } from './mic.js';
 
@@ -164,7 +164,7 @@ function back() {
       h('div', { class: 'pa-watch' }, h('div', { class: 'pa-step-text' }, h('strong', {}, t('create.tileFelt')), h('p', { class: 'pl-set-help' }, t('create.tileFeltHelp'))), sw));
     use = async () => {
       const images = { back: await tileBack(ed.cells) };
-      if (onFelt) { const tb = P.defs.get(themeOf(saved()?.pack || { definitions: [] }).table) || P.defs.get('parlor.table.baize'); images.felt = await tileFelt(ed.cells, (tb.felt && (tb.felt.light || tb.felt)) || '#1f5b43'); }
+      if (onFelt) images.felt = await tileFelt(ed.cells, feltColor());
       await save({ images }); hub();
     };
   }
@@ -183,7 +183,7 @@ function courtsView() {
       const b = h('button', { type: 'button', class: 'pa-court-slot', onclick: () => cropCourt(k) },
         m.images[k] ? h('img', { src: URL.createObjectURL(s.files[m.images[k]]), alt: '' }) : h('span', {}, '+'), // copy-ok: a plus sign
         h('strong', {}, t('packs.ui.' + k)));
-      b.setAttribute('aria-label', t('create.courtPhoto', { card: t('packs.ui.' + k) }));
+      b.setAttribute('aria-label', t('create.courtSlot', { card: t('packs.ui.' + k) }));
       return b;
     })));
     const sw = P.Toggle({ label: t('create.tint'), checked: m.tintCourts !== false, onChange: (v) => save({ tintCourts: v }) });
@@ -201,26 +201,59 @@ function courtsView() {
   }
   screen(t('packs.ui.courts'), hub, body, foot);
 }
+/** One court card's picture: a photo, or its own pixel face (with that card's crown). */
 function cropCourt(key) {
-  chooseFile('image/*', async (f) => {
-    const crop = cropper({ aspect: 340 / 448, width: 220, safe: 0 });
-    try { await crop.load(f); } catch { toast(t('create.badPhoto')); return; }
-    let close;
-    const sheet = P.Sheet({ title: t('create.courtPhoto', { card: t('packs.ui.' + key) }), className: 'pa-pack-sheet', onClose: () => close(),
-      children: [h('p', { class: 'pa-make-lead' }, t('create.courtCropLead')), h('div', { class: 'pa-center' }, crop.el)],
-      footer: [quiet(t('packs.ui.cancel'), () => close()), primary(t('create.useThis'), async () => { await save({ images: { [key]: await crop.render(340, 448) } }); close(); courtsView(); })] });
-    close = P.openSheet(sheet);
-  });
+  const card = t('packs.ui.' + key);
+  let tab = 'photo', close;
+  const crop = cropper({ aspect: 340 / 448, width: 200, safe: 0 });
+  const ed = pixelEditor({ mode: 'face', cell: 13 });
+  ed.starter('smile');
+  const pal = palette(ed);
+  const holder = h('div', { class: 'pa-court-edit' });
+  const draw = () => {
+    holder.replaceChildren(tabs([['photo', t('create.tab.photo')], ['doodle', t('create.tab.doodle')]], tab, (id) => { tab = id; draw(); }),
+      ...(tab === 'photo'
+        ? [h('p', { class: 'pa-make-lead' }, t('create.courtCropLead')), h('div', { class: 'pa-center' }, crop.el),
+          h('div', { class: 'pa-pill-row pa-center' }, pill(t('create.choosePhoto'), () => chooseFile('image/*', (f) => crop.load(f).catch(() => toast(t('create.badPhoto'))))))]
+        : [h('p', { class: 'pa-make-lead' }, t('create.courtDoodleLead', { card })), h('div', { class: 'pa-center pa-pixel-frame' }, ed.el),
+          h('div', { class: 'pa-pill-row' }, ed.starters.map((k) => pill(t('create.starter.' + k), () => ed.starter(k)))), pal, tools(ed, pal)]));
+  };
+  draw();
+  const sheet = P.Sheet({ title: t('create.courtPhoto', { card }), className: 'pa-pack-sheet', onClose: () => close(), children: [holder],
+    footer: [quiet(t('packs.ui.cancel'), () => close()), primary(t('create.useThis'), async () => {
+      let blob;
+      if (tab === 'photo') { if (!crop.ready) { toast(t('create.pickFirst')); return; } blob = await crop.render(340, 448); }
+      else blob = await courtFace(ed.cells, CROWNS[key]);
+      await save({ images: { [key]: blob } }); close(); courtsView();
+    })] });
+  close = P.openSheet(sheet);
 }
 
-// ---------- felt ----------
+// ---------- felt: a photo, or a pattern (every picture can be pixel art) ----------
+let feltTab = 'photo';
+const feltColor = () => { const tb = P.defs.get(themeOf(saved()?.pack || { definitions: [] }).table) || P.defs.get('parlor.table.baize'); return (tb.felt && (tb.felt.light || tb.felt)) || '#1f5b43'; };
 function felt() {
-  const crop = cropper({ aspect: 1, width: 240, safe: 0 });
-  screen(t('packs.ui.felt'), hub, [
-    h('p', { class: 'pa-make-lead' }, t('create.feltLead')), h('div', { class: 'pa-center' }, crop.el),
-    h('div', { class: 'pa-pill-row pa-center' }, pill(t('create.choosePhoto'), () => chooseFile('image/*', (f) => crop.load(f).catch(() => toast(t('create.badPhoto')))))),
-  ], [quiet(t('create.useParlors'), async () => { await save({ images: { felt: null } }); hub(); }),
-    primary(t('create.useFelt'), async () => { if (!crop.ready) { toast(t('create.pickFirst')); return; } await save({ images: { felt: await crop.render(1024, 1024, { blur: 10, darken: 0.35 }) } }); hub(); })]);
+  const body = [tabs([['photo', t('create.tab.photo')], ['pattern', t('create.tab.pattern')]], feltTab, (id) => { feltTab = id; felt(); })];
+  let use;
+  if (feltTab === 'photo') {
+    const crop = cropper({ aspect: 1, width: 240, safe: 0 });
+    body.push(h('p', { class: 'pa-make-lead' }, t('create.feltLead')), h('div', { class: 'pa-center' }, crop.el),
+      h('div', { class: 'pa-pill-row pa-center' }, pill(t('create.choosePhoto'), () => chooseFile('image/*', (f) => crop.load(f).catch(() => toast(t('create.badPhoto')))))));
+    use = async () => { if (!crop.ready) { toast(t('create.pickFirst')); return; } await save({ images: { felt: await crop.render(1024, 1024, { blur: 10, darken: 0.35 }) } }); hub(); };
+  } else {
+    const ed = pixelEditor({ mode: 'tile', cell: 24 });
+    ed.color = PALETTE[3]; ed.starter('dots');
+    const pal = palette(ed);
+    let strength = 0.16;
+    const strengths = h('div', { class: 'pa-pill-row' });
+    const drawS = () => strengths.replaceChildren(h('span', { class: 'pa-label' }, t('create.strength')), ...[[0.1, 'faint'], [0.16, 'soft'], [0.26, 'bold']].map(([v, k]) => pill(t('create.strengthOpt.' + k), () => { strength = v; drawS(); }, strength === v)));
+    drawS();
+    body.push(h('p', { class: 'pa-make-lead' }, t('create.feltPatternLead')), h('div', { class: 'pa-center pa-pixel-frame' }, ed.el),
+      h('div', { class: 'pa-pill-row' }, h('span', { class: 'pa-label' }, t('create.startFrom')), ed.starters.map((k) => pill(t('create.starter.' + k), () => ed.starter(k)))),
+      pal, tools(ed, pal), strengths);
+    use = async () => { await save({ images: { felt: await tileFelt(ed.cells, feltColor(), strength) } }); hub(); };
+  }
+  screen(t('packs.ui.felt'), hub, body, [quiet(t('create.useParlors'), async () => { await save({ images: { felt: null } }); hub(); }), primary(t('create.useFelt'), () => use())]);
 }
 
 // ---------- sounds (SS1) ----------

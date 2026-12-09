@@ -19,9 +19,11 @@ await import('./build-tokens.mjs');
   const mPath = join(site, 'manifest.webmanifest');
   const m = JSON.parse(readFileSync(mPath, 'utf8'));
   Object.assign(m, { name: app.name, short_name: app.shortName, description: app.description });
-  const [daily, freecell] = m.shortcuts;
+  const [daily, freecell, workshop, studio] = m.shortcuts;
   Object.assign(daily, { name: app.shortcutDaily, short_name: app.shortcutDailyShort });
   Object.assign(freecell, { name: app.shortcutFreecell });
+  if (workshop) Object.assign(workshop, { name: app.shortcutWorkshop });
+  if (studio) Object.assign(studio, { name: app.shortcutStudio });
   writeFileSync(mPath, JSON.stringify(m, null, 2) + '\n');
 }
 

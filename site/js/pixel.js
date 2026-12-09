@@ -151,26 +151,29 @@ export function tileBack(cells) {
   for (let ty = 0; ty < 704; ty += 64) for (let tx = 0; tx < 512; tx += 64) cells.forEach((col, i) => { if (col) { g.fillStyle = col; g.fillRect(tx + (i % 8) * 8, ty + Math.floor(i / 8) * 8, 8, 8); } });
   return png(c);
 }
-/** The felt with a tile faded over it. */
-export function tileFelt(cells, felt) {
+/** The felt with a tile faded over it. strength: how much of the tile shows (0.16 by default). */
+export function tileFelt(cells, felt, strength = 0.16) {
   const [c, g] = canvas(1024, 1024);
   g.fillStyle = felt; g.fillRect(0, 0, 1024, 1024);
-  g.globalAlpha = 0.16;
+  g.globalAlpha = strength;
   for (let ty = 0; ty < 1024; ty += 96) for (let tx = 0; tx < 1024; tx += 96) cells.forEach((col, i) => { if (col) { g.fillStyle = col; g.fillRect(tx + (i % 8) * 12, ty + Math.floor(i / 8) * 12, 12, 12); } });
   return png(c);
 }
-/** Court pictures from one face: { jack, queen, king }, each with its crown (none, small, big). */
+export const CROWNS = { jack: 0, queen: 1, king: 2 };
+/** One court picture from a face, with its crown: 0 none (Jack), 1 small (Queen), 2 big (King). */
+export function courtFace(cells, crown) {
+  const [c, g] = canvas(340, 448), px = 17, ox = (340 - 16 * px) / 2, oy = 448 - 16 * px - 20;
+  cells.forEach((col, i) => { if (col) { g.fillStyle = col; g.fillRect(ox + (i % 16) * px, oy + Math.floor(i / 16) * px, px, px); } });
+  if (crown) {
+    const w = crown === 1 ? 6 : 10, rows = crown === 1 ? 2 : 3, x0 = 170 - (w * px) / 2, base = oy + px;
+    g.fillStyle = '#d4ad55';
+    for (let j = 0; j < rows; j++) for (let i = 0; i < w; i++) if (j === 0 || i % 3 === 0 || i === w - 1) g.fillRect(x0 + i * px, base - j * px, px, px);
+  }
+  return png(c);
+}
+/** Court pictures from one face: { jack, queen, king }, each with its crown. */
 export async function courtFaces(cells) {
   const out = {};
-  for (const [key, crown] of [['jack', 0], ['queen', 1], ['king', 2]]) {
-    const [c, g] = canvas(340, 448), px = 17, ox = (340 - 16 * px) / 2, oy = 448 - 16 * px - 20;
-    cells.forEach((col, i) => { if (col) { g.fillStyle = col; g.fillRect(ox + (i % 16) * px, oy + Math.floor(i / 16) * px, px, px); } });
-    if (crown) {
-      const w = crown === 1 ? 6 : 10, rows = crown === 1 ? 2 : 3, x0 = 170 - (w * px) / 2, base = oy + px;
-      g.fillStyle = '#d4ad55';
-      for (let j = 0; j < rows; j++) for (let i = 0; i < w; i++) if (j === 0 || i % 3 === 0 || i === w - 1) g.fillRect(x0 + i * px, base - j * px, px, px);
-    }
-    out[key] = await png(c);
-  }
+  for (const [key, crown] of Object.entries(CROWNS)) out[key] = await courtFace(cells, crown);
   return out;
 }

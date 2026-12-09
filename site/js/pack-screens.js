@@ -40,17 +40,15 @@ export function addPackTile(onChange) {
   b.addEventListener('click', () => chooseFile(onChange));
   return b;
 }
-/** The "Make your own" card under the picker. */
+/** Under the picker: one line pointing to the Workshop (the maker has its own tile on the home screen). */
 export function makeYourOwn(onChange) {
   const box = el('div', 'pa-make-own');
-  box.append(el('strong', null, t('packs.ui.makeTitle')), el('p', 'pl-set-help', t('packs.ui.makeHelp')));
-  const row = el('div', 'pa-pill-row');
-  const create = pill(t('packs.ui.create'), () => { location.href = makerUrl(); });
-  create.classList.add('is-on');
-  row.append(create, pill(t('packs.ui.studio'), () => { location.href = makerUrl('?view=sounds'); }), pill(t('packs.ui.downloadTemplate'), downloadTemplate), pill(t('packs.ui.makeOpen'), () => openMakePack(onChange)));
-  box.appendChild(row);
-  const mine = userPacks();
-  if (mine.length) box.appendChild(el('p', 'pl-set-help', t('packs.ui.onThisPhone')));
+  const go = el('a', 'pa-make-link', t('packs.ui.workshopLink'));
+  go.href = makerUrl();
+  const more = el('button', 'pa-make-more', t('packs.ui.makeOpen'));
+  more.type = 'button';
+  more.addEventListener('click', () => openMakePack(onChange));
+  box.append(go, more);
   return box;
 }
 /** The pack maker page (site/create/), from any page: found next to the app's manifest. */

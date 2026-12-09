@@ -54,6 +54,26 @@
           "sizes": "192x192"
         }
       ]
+    },
+    {
+      "name": "Workshop",
+      "url": "create/?source=shortcut",
+      "icons": [
+        {
+          "src": "icons/parlor-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Sound Studio",
+      "url": "create/?view=sounds&source=shortcut",
+      "icons": [
+        {
+          "src": "icons/parlor-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

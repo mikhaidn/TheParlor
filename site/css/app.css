@@ -474,7 +474,9 @@ html:has(.pa-game) { overscroll-behavior-x: none; } /* a sideways swipe on a tab
 /* ---------- Packs you can add (pack-screens.js; design canvas → "Packs you can add") ---------- */
 .pa-theme-add { align-items: center; justify-content: center; gap: 6px; min-height: 100px; border: 1.5px dashed var(--ink-muted); background: transparent; font: 600 14px/18px var(--font-ui); }
 .pa-theme-yours { margin-left: auto; margin-right: 4px; padding: 1px 6px; border-radius: 6px; background: var(--surface-raised); color: var(--ink-muted); font: 600 11px/14px var(--font-ui); }
-.pa-make-own { margin-top: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-raised); display: flex; flex-direction: column; gap: var(--space-2); }
+.pa-make-own { margin-top: var(--space-3); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.pa-make-link { font: 600 15px/20px var(--font-ui); color: var(--ink); text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+.pa-make-more { min-height: 44px; border: 0; background: transparent; color: var(--ink-muted); font: 400 14px/18px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .pa-make-own p { margin: 0; }
 .pa-pill-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .pa-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px/18px var(--font-ui); cursor: pointer; white-space: nowrap; }
@@ -535,7 +537,7 @@ html:has(.pa-game) { overscroll-behavior-x: none; } /* a sideways swipe on a tab
 .pa-pixel-frame { padding: 6px; border-radius: 12px; background: var(--surface-raised); align-self: center; }
 .pa-pixel-canvas { display: block; border-radius: 4px; cursor: crosshair; }
 .pa-palette { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.pa-swatch { width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); cursor: pointer; }
+.pa-swatch { width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); cursor: pointer; }
 .pa-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
 .pa-tools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .pa-court-slots { display: flex; gap: 12px; justify-content: center; }
