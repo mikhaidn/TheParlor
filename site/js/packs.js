@@ -435,3 +435,62 @@ export async function exportPack(id) {
   for (const [path, blob] of Object.entries(e.files)) entries.push({ path, data: new Uint8Array(await blob.arrayBuffer()) });
   return writeZip(entries);
 }
+
+// ---------- making packs on the device (pack maker: site/js/create-page.js) ----------
+/** An installed pack and its files, or null. */
+export function getPack(id) {
+  const e = installed.get(id);
+  return e ? { pack: e.pack, files: { ...e.files } } : null;
+}
+
+/** A fresh pack id from a name: my.pack.<slug>-<4 random>. */
+export function newPackId(name) {
+  const slug = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'mine';
+  return `my.pack.${slug}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'audio/wav': 'wav', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/ogg': 'ogg' };
+
+/**
+ * Save changes to a pack made on this device, and install it (the same id replaces).
+ * changes: { name, images: { back|felt|jack|queen|king: Blob | null }, sounds: { slot: [Blob] | null }, tintCourts }
+ * A Blob replaces that picture or slot; null puts Parlor's back; anything not named is kept.
+ */
+export async function savePack(id, changes = {}, names = {}) {
+  const old = getPack(id);
+  let pack, files;
+  if (old) { pack = JSON.parse(JSON.stringify(old.pack)); files = old.files; }
+  else {
+    const deck = JSON.parse(JSON.stringify(P.defs.get('parlor.deck.classic')));
+    const table = JSON.parse(JSON.stringify(P.defs.get('parlor.table.baize')));
+    deck.id = id + '.deck'; deck.name = names.deck || deck.name;
+    table.id = id + '.table'; table.name = names.felt || table.name;
+    pack = { kind: 'pack', id, format: 1, version: '1.0.0', name: changes.name || names.pack || id, author: { name: '' }, price: { type: 'free' },
+      preview: { deck: deck.id, table: table.id }, contents: [deck.id, table.id], definitions: [deck, table],
+      media: { images: {}, sounds: {}, tintCourts: true } };
+    files = {};
+  }
+  if (changes.name) pack.name = String(changes.name).slice(0, 60);
+  if (changes.tintCourts != null) pack.media.tintCourts = !!changes.tintCourts;
+  const drop = (path) => { if (path && !Object.values(pack.media.images).includes(path) && !Object.values(pack.media.sounds).flat().includes(path)) delete files[path]; };
+  for (const [key, blob] of Object.entries(changes.images || {})) {
+    const was = pack.media.images[key];
+    if (blob) {
+      const path = `images/${key}-${Date.now().toString(36)}.${EXT[blob.type] || 'png'}`;
+      files[path] = blob; pack.media.images[key] = path;
+    } else delete pack.media.images[key];
+    drop(was);
+  }
+  for (const [slot, list] of Object.entries(changes.sounds || {})) {
+    const was = pack.media.sounds[slot] || [];
+    if (list && list.length) {
+      const stamp = Date.now().toString(36);
+      pack.media.sounds[slot] = list.slice(0, 5).map((b, i) => { const path = `sounds/${slot}-${stamp}-${i + 1}.${EXT[b.type] || 'wav'}`; files[path] = b; return path; });
+    } else delete pack.media.sounds[slot];
+    was.forEach(drop);
+  }
+  pack.version = bump(pack.version);
+  await installPack({ pack, files });
+  return pack;
+}
+function bump(v) { const p = String(v || '1.0.0').split('.').map((n) => parseInt(n, 10) || 0); p[2]++; return p.join('.'); }

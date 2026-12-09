@@ -2,9 +2,10 @@
    The asset list and BUILD below are written by tools/build.mjs — run it after changing files. */
 
 // <build>
-const BUILD = "94be50e";
+const BUILD = "120d48e";
 const ASSETS = [
   "./",
+  "./create/",
   "./daily/",
   "./freecell/",
   "./klondike/",
@@ -19,6 +20,7 @@ const ASSETS = [
   "./content/settings/parlor-settings.default.json",
   "./content/settings/preset-big-cards-phone.json",
   "./copy/en.json",
+  "./create/index.html",
   "./css/app.css",
   "./daily/index.html",
   "./fonts/fraunces-latin-500-normal.woff2",
@@ -39,6 +41,8 @@ const ASSETS = [
   "./js/analytics.js",
   "./js/boot.js",
   "./js/celebrate.js",
+  "./js/create-page.js",
+  "./js/crop.js",
   "./js/daily-page.js",
   "./js/daily.js",
   "./js/dwell.js",
@@ -47,10 +51,12 @@ const ASSETS = [
   "./js/lab-page.js",
   "./js/lab.js",
   "./js/launcher.js",
+  "./js/mic.js",
   "./js/motion.js",
   "./js/pack-screens.js",
   "./js/packs.js",
   "./js/peaks.js",
+  "./js/pixel.js",
   "./js/pwa.js",
   "./js/recorder.js",
   "./js/replay-code.js",
