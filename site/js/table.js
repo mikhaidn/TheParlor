@@ -167,7 +167,7 @@ function themeGroup(onChange) {
     art.append(P.PlayingCard({ rank: 'A', suit: 'spades', size: 40 }), P.PlayingCard({ rank: 'K', suit: 'hearts', size: 40 }), P.PlayingCard({ faceDown: true, size: 40 }));
     P.defs.use(art, { deck: th.deck, table: th.table });
     art.setAttribute('aria-hidden', 'true');
-    const name = el('span', 'pa-theme-name', t('settingsRows.theme.' + th.id));
+    const name = el('span', 'pa-theme-name', th.user ? th.name : t('settingsRows.theme.' + th.id));
     const check = el('span', 'pa-theme-check');
     name.appendChild(check);
     b.append(art, name);
@@ -187,7 +187,7 @@ function themeGroup(onChange) {
 
 /** Setting "Rank colors": every face-up card gets data-rank, which app.css tints (ace to king). */
 export function markRanks(root) {
-  if (!document.documentElement.hasAttribute('data-rank-colors')) return;
+  // Always marked: Rank colors tints by it (only while on), and pack court pictures find J/Q/K by it.
   root.querySelectorAll('.pl-card:not(.pl-down)').forEach((el) => {
     const r = el.querySelector('.pl-rank');
     if (r) el.dataset.rank = r.textContent.trim();

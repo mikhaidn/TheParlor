@@ -804,7 +804,81 @@ async def sound():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound}
+async def packs():
+    # Packs you can add (site/js/packs.js): the template round-trips; a changed pack installs from a
+    # file (Lab → Flags → Packs), joins the theme picker, dresses court cards, survives a reload,
+    # plays its sounds; a zipped folder (deflated) with the same id replaces it; parlor.* ids are refused.
+    import zipfile, io, base64
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':1280,'height':900})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'404.html')
+        await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{},tokens:{light:{},dark:{}},fonts:{}}))")
+        await pg.goto(BASE+'lab/'); await board(pg)
+        await pg.get_by_role('tab', name='Flags').click()
+        info = await pg.evaluate("""async () => {
+          const P = await import('../js/packs.js');
+          const tpl = await P.buildTemplate(['readme'], { pack: 'My pack', deck: 'My deck', felt: 'My felt' });
+          const files = await P.readZip(await tpl.arrayBuffer());
+          const r = await P.readPack(tpl);
+          // Change it the way a player would: new id and name, the back picture as the jack, a bad felt file.
+          const pack = JSON.parse(new TextDecoder().decode(files['pack.json']));
+          Object.assign(pack, { id: 'my.pack.kitchen', name: 'Kitchen table' });
+          pack.media.images.jack = 'images/back.png';
+          pack.media.images.felt = 'images/felt.svg';
+          const entries = Object.entries(files).filter(([k]) => k !== 'pack.json').map(([path, data]) => ({ path, data }));
+          entries.push({ path: 'pack.json', data: new TextEncoder().encode(JSON.stringify(pack)) });
+          entries.push({ path: 'images/felt.svg', data: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>') });
+          const blob = P.writeZip(entries);
+          const u = new Uint8Array(await blob.arrayBuffer()); let bin = '';
+          for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode(...u.subarray(i, i + 32768));
+          const b64 = btoa(bin);
+          let refused = null;
+          try { await P.readPack(new TextEncoder().encode(JSON.stringify({ kind: 'pack', id: 'parlor.pack.mine', definitions: [] })).buffer); } catch (e) { refused = e.key; }
+          return { names: Object.keys(files).sort(), warnings: r.warnings.length, sounds: Object.keys(r.pack.media.sounds).length,
+                   images: Object.keys(r.pack.media.images), b64, refused };
+        }""")
+        print('template:', info['names'], '| warnings', info['warnings'], '| sounds', info['sounds'], '| images', info['images'], '| parlor id', info['refused'])
+        assert 'pack.json' in info['names'] and 'README.txt' in info['names'] and 'sounds/home.wav' in info['names'] and 'images/court-guide.png' in info['names']
+        assert info['warnings'] == 0 and info['sounds'] == 10 and info['images'] == ['back', 'felt'] and info['refused'] == 'packs.err.parlorId'
+        await pg.locator('#lab-pack-file').set_input_files({'name': 'kitchen.parlor', 'mimeType': 'application/zip', 'buffer': base64.b64decode(info['b64'])})
+        await pg.wait_for_selector('[data-pack="my.pack.kitchen"]')
+        note = await pg.locator('.pl-toast, .pa-toast').last.text_content()
+        print('added:', note)
+        assert 'felt.svg' in note
+        # In a game: pick it in Settings → Theme packs; court cards show the picture.
+        await pg.goto(BASE+'freecell/?deal=1'); await board(pg)
+        await pg.get_by_role('button', name='Menu').click()
+        await pg.get_by_role('button', name='Settings').click()
+        await pg.locator('.pa-theme', has_text='Kitchen table').click()
+        await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
+        look = lambda: pg.evaluate("""() => ({ deck: document.documentElement.dataset.deck,
+          court: getComputedStyle(document.querySelector('.pl-board .pl-card[data-rank="J"] .pl-court')).backgroundImage.includes('blob:') })""")
+        l1 = await look()
+        await pg.reload(); await board(pg)
+        l2 = await look()
+        print('in a game:', l1, '| after reload', l2)
+        assert l1 == {'deck': 'my.pack.kitchen.deck', 'court': True} and l2 == l1
+        # Sound on: the pack's recordings take over its slots.
+        await pg.evaluate("import('../js/boot.js').then(b => { const s = b.getSettings(); b.setSettings({ ...s, sound: { ...s.sound, on: true } }); })")
+        await pg.wait_for_function("import('../js/sound.js').then(x => x.recordedSlots().length === 10)", timeout=10000)
+        # A zipped folder, deflated (what a computer's zip makes), same id: replaces the pack.
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+            z.writestr('Kitchen/pack.json', json.dumps({'kind': 'pack', 'id': 'my.pack.kitchen', 'name': 'Kitchen v2', 'definitions': [], 'media': {}}))
+            z.writestr('__MACOSX/Kitchen/._pack.json', 'x')
+        await pg.goto(BASE+'lab/'); await board(pg)
+        await pg.get_by_role('tab', name='Flags').click()
+        await pg.locator('#lab-pack-file').set_input_files({'name': 'Kitchen.zip', 'mimeType': 'application/zip', 'buffer': buf.getvalue()})
+        await pg.wait_for_selector('[data-pack="my.pack.kitchen"]:has-text("Kitchen v2")')
+        n = await pg.locator('[data-pack]').count()
+        print('replaced: packs listed', n)
+        assert n == 1
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

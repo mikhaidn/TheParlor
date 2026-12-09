@@ -29,7 +29,7 @@ const NODE = {
   solitaire: 'tests/solitaire.test.mjs',
   peaks: 'tests/peaks.test.mjs',
 };
-const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab', 'solitaire', 'trackpad', 'peaks', 'desk', 'dwell', 'sound']; // functions in tests/e2e.py, run in this order
+const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab', 'solitaire', 'trackpad', 'peaks', 'desk', 'dwell', 'sound', 'packs']; // functions in tests/e2e.py, run in this order
 const e2e = (...names) => names.map((n) => 'e2e:' + n);
 const ALL_E2E = e2e(...E2E);
 const ALL = [...Object.keys(NODE), ...ALL_E2E];
@@ -54,7 +54,8 @@ const MAP = [
   [['site/js/trackpad.js'], ['copy', 'e2e:trackpad']],
   [['site/js/recorder.js'], ['copy', 'e2e:desk']],
   [['site/js/dwell.js'], ['copy', 'e2e:dwell']],
-  [['site/js/sound.js'], ['copy', 'e2e:sound', 'e2e:play']],
+  [['site/js/sound.js'], ['copy', 'e2e:sound', 'e2e:packs', 'e2e:play']],
+  [['site/js/packs.js'], ['copy', 'e2e:packs', 'e2e:lab']],
   [['site/js/share.js'], ['copy', 'e2e:pwa', 'e2e:replays']],
   [['site/vendor/**'], ['e2e:replays']], // the QR code library
   [['site/js/motion.js'], ['copy', 'e2e:play', 'e2e:calendar', 'e2e:replays']],

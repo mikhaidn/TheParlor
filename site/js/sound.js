@@ -32,6 +32,25 @@ export function audioContext() { return start(); }
 
 export function heardSounds() { return heard.slice(); }
 
+/** Slots that play recordings now (a pack's sounds). */
+export function recordedSlots() { return [...takes.keys()]; }
+
+/**
+ * Parlor's own sound for a slot, rendered to an AudioBuffer (for the pack template). Home is
+ * rendered at the rank recordings are played back unchanged at, so a template file round-trips.
+ */
+export async function renderSlot(slot) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const secs = { win: 2.6, shuffle: 1.1, deal: 0.5 }[slot] || 0.7;
+  const off = new OAC(1, Math.ceil(44100 * secs), 44100);
+  const saved = [ctx, master, noise];
+  ctx = off;
+  master = off.createGain(); master.gain.value = 0.8; master.connect(off.destination);
+  noise = makeNoise(off);
+  try { (MADE[slot] || MADE.place)(0.01, { rank: HOME_FLAT_RANK }); } finally { [ctx, master, noise] = saved; }
+  return off.startRendering();
+}
+
 function start() {
   if (ctx) return ctx;
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -47,10 +66,15 @@ function start() {
   const limit = ctx.createDynamicsCompressor();
   limit.threshold.value = -10; limit.knee.value = 6; limit.ratio.value = 8;
   master.connect(limit).connect(ctx.destination);
-  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-  const d = noise.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  noise = makeNoise(ctx);
   return ctx;
+}
+
+function makeNoise(c) {
+  const b = c.createBuffer(1, c.sampleRate, c.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
 }
 
 // Browsers only start audio from a tap, click or key press. Wake it then, and sleep while hidden.
@@ -80,7 +104,8 @@ export function sound(slot, opts = {}) {
   const t = c.currentTime + 0.005 + Math.max(0, opts.delay || 0) / 1000;
   const recorded = takes.get(slot);
   try {
-    if (recorded) playTake(recorded, t, slot === 'home' ? rankSemis(opts.rank) / 2 - 6 : 0);
+    // A recorded home sound climbs too, half as steeply, unchanged at HOME_FLAT_RANK.
+    if (recorded) playTake(recorded, t, slot === 'home' ? (rankSemis(opts.rank) - rankSemis(HOME_FLAT_RANK)) / 2 : 0);
     else (MADE[slot] || MADE.place)(t, opts);
   } catch { /* a sound is never worth an error */ }
 }
@@ -98,6 +123,7 @@ function playTake(list, t, semis) {
 // ---------- made-up sounds ----------
 // A note for each rank on a major pentatonic scale from middle C: ace is C4, king is E6.
 const PENTA = [0, 2, 4, 7, 9];
+const HOME_FLAT_RANK = 6;
 function rankSemis(rank) {
   const i = Math.min(12, Math.max(0, (rank || 1) - 1));
   return PENTA[i % 5] + 12 * Math.floor(i / 5);

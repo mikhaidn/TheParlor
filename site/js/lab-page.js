@@ -2,7 +2,7 @@
 // A real sandbox table on the left, tunables on the right. Everything here saves to
 // parlor.lab.v1 (site/js/lab.js) and takes effect immediately; Export copies only what changed.
 
-import { boot, P } from './boot.js';
+import { boot, P, getSettings, setSettings } from './boot.js';
 import { mountGame, toast } from './table.js';
 import { randomDeal } from './engine.js';
 import { copyText } from './share.js';
@@ -10,6 +10,7 @@ import { t, tp } from './strings.js';
 import { TUNABLES, GROUPS, TOKENS, FONTS, labState, setLab, resetLab, applyLab, exportLab, importLab, overrideCount, contrast, tunable, tune } from './lab.js';
 import { attachTrackpad } from './trackpad.js';
 import { showRecorder } from './recorder.js';
+import { readPack, installPack, removePack, exportPack, buildTemplate, userPacks, PackError } from './packs.js';
 
 await boot('../');
 
@@ -201,7 +202,49 @@ function themePanel() {
 function flagsPanel() {
   return [
     h('section', { class: 'lab-group' }, h('h3', {}, t('lab.tabs.flags')), h('p', { class: 'lab-note' }, t('lab.flagsHelp')), knobRow(tunable('share.format'))),
+    packsGroup(),
   ];
+}
+
+// ---------- packs (site/js/packs.js): the file format, ahead of its own screens ----------
+function download(blob, name) {
+  const a = h('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const packText = (e) => (e instanceof PackError ? t(e.key, e.vars) : t('packs.err.notZip'));
+
+function packsGroup() {
+  const list = h('div', { class: 'lab-packs' });
+  const draw = () => {
+    const packs = userPacks();
+    list.replaceChildren(...(packs.length ? packs.map((p) => h('div', { class: 'lab-row lab-pack', 'data-pack': p.id },
+      h('span', {}, p.name, h('small', { class: 'lab-note' }, ' ' + p.id)),
+      h('span', {},
+        h('button', { type: 'button', class: 'lab-ghost-dark', onclick: async () => download(await exportPack(p.id), p.id + '.parlor') }, t('lab.packs.export')),
+        ' ',
+        h('button', { type: 'button', class: 'lab-ghost-dark', onclick: async () => {
+          const s = getSettings();
+          if (s.appearance.deck === p.deck) setSettings({ ...s, appearance: { ...s.appearance, deck: 'parlor.deck.classic', table: 'parlor.table.baize' } });
+          await removePack(p.id); draw(); toast(t('packs.removed', { name: p.name }));
+        } }, t('lab.packs.remove'))))) : [h('p', { class: 'lab-note' }, t('lab.packs.none'))]));
+  };
+  const file = h('input', { type: 'file', accept: '.parlor,.zip,.json,application/zip,application/json', hidden: true, id: 'lab-pack-file', onchange: async () => {
+    const f = file.files[0]; file.value = '';
+    if (!f) return;
+    try {
+      const r = await readPack(f);
+      await installPack(r);
+      draw();
+      toast(r.warnings.length ? t('packs.warnings', { list: r.warnings.map((w) => t(w.key, w.vars)).join('; ') }) : t('packs.added', { name: r.pack.name }));
+    } catch (e) { toast(packText(e)); }
+  } });
+  draw();
+  return h('section', { class: 'lab-group' }, h('h3', {}, t('lab.packs.title')), h('p', { class: 'lab-note' }, t('lab.packs.note')),
+    h('div', { class: 'lab-row' },
+      h('button', { type: 'button', class: 'lab-ghost-dark', onclick: async () => download(await buildTemplate(t('packs.readme').split('\n'), { pack: t('packs.names.pack'), deck: t('packs.names.deck'), felt: t('packs.names.felt') }), t('packs.templateFile')) }, t('lab.packs.template')),
+      h('button', { type: 'button', class: 'lab-ghost-dark', onclick: () => file.click() }, t('lab.packs.add'))),
+    file, list);
 }
 
 /** Every way of playing in one place, next to the sandbox table: tweak while the recorder runs. */

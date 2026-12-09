@@ -6,6 +6,7 @@ import { applyLab, recorderOn } from './lab.js';
 import { showRecorder } from './recorder.js';
 import { initDwell } from './dwell.js';
 import { configureSound, sound } from './sound.js';
+import { loadPacks, userPacks, applyPackSounds, onPacksChange } from './packs.js';
 
 export const P = window.Parlor;
 
@@ -87,6 +88,13 @@ function applyAll() {
   document.documentElement.setAttribute('data-table-pos', low ? 'low' : 'top');
   document.documentElement.toggleAttribute('data-rank-colors', !!settings.appearance.rankColors);
   configureSound(settings.sound);
+  applyPackSounds(settings);
+}
+
+// Packs added on this device (site/js/packs.js) join the theme picker after the built-in ones.
+function syncUserThemes() {
+  for (let i = THEMES.length - 1; i >= 0; i--) if (THEMES[i].user) THEMES.splice(i, 1);
+  for (const p of userPacks()) THEMES.push({ id: p.id, name: p.name, deck: p.deck, table: p.table, user: true });
 }
 
 /**
@@ -124,6 +132,9 @@ export async function boot(root) {
       if (res.ok) P.defs.register(await res.json());
     } catch { /* offline before first cache: built-ins still work */ }
   }));
+  await loadPacks();
+  syncUserThemes();
+  onPacksChange(() => { syncUserThemes(); applyAll(); });
   applyAll(); // again, now that pack decks/tables exist
   if (recorderOn()) showRecorder();
   initDwell(() => settings.play); // hover to click: idle until Settings → Hover to click turns it on

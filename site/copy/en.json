@@ -641,6 +641,15 @@
 
   "lab": {
     "_note": "Parlor Lab, the admin tunables page (site/lab/, site/js/lab.js). Knob keys use _ where the code uses a dot (drag_threshold = drag.threshold).",
+    "packs": {
+      "title": "Packs",
+      "note": "Try the pack file before it gets its own screens. Download the template, change its pictures and sounds, zip it and add it here. It then shows in Settings → Theme packs. Adding a pack with the same id replaces it.",
+      "template": "Download template",
+      "add": "Add a pack",
+      "export": "Export",
+      "remove": "Remove",
+      "none": "No packs added yet."
+    },
     "chip": "LAB",
     "open": "Lab",
     "title": "Parlor Lab",
@@ -806,6 +815,40 @@
     "trackpad": {
       "label": "Trackpad",
       "help": "One finger moves · tap to click · tap, then touch and hold to drag"
+    }
+  },
+
+  "packs": {
+    "_note": "Packs you can add (site/js/packs.js): the .parlor file, its template README, and what Parlor says when a file has a problem.",
+    "templateFile": "my-pack.parlor",
+    "names": {
+      "pack": "My pack",
+      "deck": "My deck",
+      "felt": "My felt"
+    },
+    "readme": "My Parlor pack\n\nChange the files here, zip them, then add the zip in Parlor (for now: Lab → Flags → Packs).\n\npack.json\n- id: change my.pack.mine to your own (lowercase letters, digits, dots and dashes, up to 58). Adding a pack with the same id again replaces it, so you can edit and try again.\n- name: what the theme picker shows.\n- definitions: the deck and felt colours. Parlor checks the card colours stay readable.\n- media.images: back, felt, jack, queen, king. Leave one out to keep Parlor's.\n- media.sounds: a list of files per sound, up to 5. Each move plays one at random.\n- media.tintCourts: true tints court pictures warm for red suits and cool for black.\n\nPictures: PNG, JPEG or WebP, up to 2 MB each. Card pictures are 5 by 7 (500 × 700 works). court-guide.png shows the part of a court card a picture fills; the corners always stay Parlor's.\n\nSounds: WAV, MP3, M4A or OGG, up to 1.5 MB and 3 seconds each. The sounds are pick, place, home, draw, deal, shuffle, nope, undo, hint and win. The home sound climbs in pitch with the card's rank.\n\nZip the files (a zipped folder works too). Name it .parlor or keep .zip.",
+    "added": "Added {name}.",
+    "removed": "Removed {name}.",
+    "warnings": "Added, with notes: {list}",
+    "err": {
+      "notZip": "That isn’t a pack file. Choose a .parlor, .zip or pack .json file.",
+      "tooMany": "A pack can hold up to {n} files.",
+      "tooBig": "That pack is too big (over {mb} MB).",
+      "unzip": "This zip uses a kind of compression Parlor can’t open. Zip it again with your computer’s built-in zip.",
+      "noJson": "There’s no pack.json in that zip.",
+      "badJson": "pack.json isn’t valid JSON.",
+      "notPack": "pack.json needs \"kind\": \"pack\".",
+      "badId": "A pack id needs lowercase letters, digits, dots or dashes, up to 58 characters.",
+      "parlorId": "Ids starting with parlor. belong to Parlor’s own packs. Use your own, like my.pack.something.",
+      "storage": "This browser won’t save packs (private browsing?).",
+      "fetch": "Couldn’t download that pack."
+    },
+    "warn": {
+      "contrast": "{n} colour pairs are hard to read",
+      "missing": "{file} is missing",
+      "wrongType": "{file} isn’t a picture or sound Parlor can use",
+      "fileTooBig": "{file} is over {mb} MB",
+      "unknownSlot": "there’s no sound called {slot}"
     }
   }
 }
