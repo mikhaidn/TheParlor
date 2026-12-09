@@ -2,7 +2,7 @@
    The asset list and BUILD below are written by tools/build.mjs — run it after changing files. */
 
 // <build>
-const BUILD = "120d48e";
+const BUILD = "adf4c0c";
 const ASSETS = [
   "./",
   "./create/",
@@ -61,6 +61,7 @@ const ASSETS = [
   "./js/recorder.js",
   "./js/replay-code.js",
   "./js/replay-view.js",
+  "./js/settings-home.js",
   "./js/share.js",
   "./js/solitaire-page.js",
   "./js/solitaire.js",
