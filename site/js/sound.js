@@ -40,6 +40,9 @@ export function playBuffer(buf) {
   const src = c.createBufferSource(); src.buffer = buf; src.connect(master); src.start();
 }
 
+/** Play Parlor's own sound for a slot now, even with Sound off (Sound Studio's play buttons). */
+export async function previewSlot(slot) { playBuffer(await renderSlot(slot)); }
+
 /** Slots that play recordings now (a pack's sounds). */
 export function recordedSlots() { return [...takes.keys()]; }
 

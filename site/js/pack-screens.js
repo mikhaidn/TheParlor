@@ -45,11 +45,18 @@ export function makeYourOwn(onChange) {
   const box = el('div', 'pa-make-own');
   box.append(el('strong', null, t('packs.ui.makeTitle')), el('p', 'pl-set-help', t('packs.ui.makeHelp')));
   const row = el('div', 'pa-pill-row');
-  row.append(pill(t('packs.ui.downloadTemplate'), downloadTemplate), pill(t('packs.ui.makeOpen'), () => openMakePack(onChange)));
+  const create = pill(t('packs.ui.create'), () => { location.href = makerUrl(); });
+  create.classList.add('is-on');
+  row.append(create, pill(t('packs.ui.studio'), () => { location.href = makerUrl('?view=sounds'); }), pill(t('packs.ui.downloadTemplate'), downloadTemplate), pill(t('packs.ui.makeOpen'), () => openMakePack(onChange)));
   box.appendChild(row);
   const mine = userPacks();
   if (mine.length) box.appendChild(el('p', 'pl-set-help', t('packs.ui.onThisPhone')));
   return box;
+}
+/** The pack maker page (site/create/), from any page: found next to the app's manifest. */
+export function makerUrl(params = '') {
+  const m = document.querySelector('link[rel="manifest"]');
+  return new URL('create/' + params, m ? m.href : location.href).href;
 }
 function pill(label, onClick) { const b = el('button', 'pa-pill', label); b.type = 'button'; b.addEventListener('click', onClick); return b; }
 function plusIcon() {
@@ -229,6 +236,7 @@ export function openMakePack(onChange) {
       const txt = el('div', 'pa-step-text');
       txt.append(el('strong', null, p.name), el('span', 'pl-set-help', t('packs.ui.idAdded', { id: p.id, date: day(p.at) })));
       row.append(txt,
+        pill(t('packs.ui.edit'), () => { location.href = makerUrl('?edit=' + encodeURIComponent(p.id)); }),
         pill(t('packs.ui.share'), async () => {
           const blob = await exportPack(p.id), name = p.id + '.parlor';
           const file = new File([blob], name, { type: 'application/zip' });

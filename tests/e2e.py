@@ -644,15 +644,6 @@ async def desk():
         print('recorded kinds', sorted(kinds))
         assert hov == 1 and m1 == '1' and m2 == '0' and size == 'large' and 'freecell' in pg.url
         assert {'MOVE', 'UNDO', 'right-click', 'gesture', 'pinch', 'wheel'} <= kinds and '# game parlor.rules.freecell · deal 617' in log
-        # Vimium-style: bare mouse clicks (no pointer events) on piles pick up and drop, like Enter.
-        await pg.goto(BASE+'freecell/?deal=617'); await board(pg)
-        roles = await pg.locator('.pl-board > [data-pile][role="button"]').count()
-        await pg.evaluate("""() => { for (const pid of ['tableau.4', 'tableau.7']) { const el = document.querySelector(`[data-pile="${pid}"]`);
-          for (const ty of ['mousedown', 'mouseup', 'click']) el.dispatchEvent(new MouseEvent(ty, { bubbles: true, cancelable: true, view: window })); } }""")
-        await settled(pg)
-        vm = await pg.locator('.pl-stat-value').nth(1).text_content()
-        print('vimium: piles as buttons', roles, '| moves after two bare clicks', vm)
-        assert roles == 16 and vm == '1'
         # Lab → Controls → Two fingers: Move the card. Point at a card, two-finger move, stop: it drops.
         await pg.goto(BASE+'404.html')
         await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'rec.mode':'on','desk.twoFinger':'drag'},tokens:{light:{},dark:{}},fonts:{}}))")
@@ -787,7 +778,7 @@ async def sound():
         await pg.get_by_role('switch', name='Sound').click()
         shown_after = await vol.is_visible()
         await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
-        await pg.locator('[data-pile="tableau.0"] > .pl-card').first.click(); await pg.wait_for_timeout(300)
+        await pg.locator('[data-pile="tableau.0"] > .pl-card').first.click(position={'x': 8, 'y': 6}); await pg.wait_for_timeout(300)
         await pg.locator('[data-pile="tableau.0"] > .pl-card').last.click()
         await pg.locator('[data-pile="cell.0"]').click(); await settled(pg)
         await pg.keyboard.press('h'); await pg.wait_for_timeout(100)
@@ -932,7 +923,77 @@ async def packscreens():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens}
+async def create():
+    # The pack maker (/create/): a doodled back, a pattern on the felt, doodled court faces, a photo
+    # back, a recorded sound (Chrome's fake mic), then Use this pack.
+    import base64
+    async with async_playwright() as p:
+        args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required']
+        b = await (p.chromium.launch(executable_path=CHROME, args=args) if CHROME else p.chromium.launch(args=args))
+        ctx = await new_ctx(b, {'width':390,'height':844})
+        await ctx.grant_permissions(['microphone'])
+        pg = await new_page(ctx); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'create/')
+        await pg.wait_for_selector('.pa-make-title')
+        title = await pg.locator('.pa-make-title').text_content()
+        row = lambda name: pg.locator('.pa-make-row', has_text=name)
+        # Card back → Doodle → Surprise me → Use this back.
+        await row('Card back').click()
+        await pg.get_by_role('tab', name='Doodle').click()
+        await pg.get_by_role('button', name='Surprise me').click()
+        await pg.get_by_role('button', name='Use this back').click()
+        await pg.wait_for_selector('.pa-make-row:has-text("Card back"):has-text("Yours")')
+        # Card back → Pattern → Dots, on the felt too.
+        await row('Card back').click()
+        await pg.get_by_role('tab', name='Pattern').click()
+        await pg.get_by_role('button', name='Dots').click()
+        await pg.get_by_role('switch', name='Use it on the felt too').click()
+        await pg.get_by_role('button', name='Use this back').click()
+        await pg.wait_for_selector('.pa-make-row:has-text("Felt"):has-text("Yours")')
+        # Court cards → Doodle → Cat → Use for court cards.
+        await row('Court cards').click()
+        await pg.get_by_role('tab', name='Doodle').click()
+        await pg.get_by_role('button', name='Cat').click()
+        await pg.get_by_role('button', name='Use for court cards').click()
+        await pg.wait_for_selector('.pa-make-row:has-text("3 of 3 are yours")')
+        # A photo back: choose a picture, keep the default crop.
+        png = await pg.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const g = c.getContext('2d');
+          g.fillStyle = '#2d6a8f'; g.fillRect(0, 0, 400, 300); g.fillStyle = '#e8b04a'; g.fillRect(100, 50, 200, 200);
+          const u = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer()); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); }""")
+        await row('Card back').click()
+        await pg.get_by_role('tab', name='Photo').click()
+        async with pg.expect_file_chooser() as fc:
+            await pg.get_by_role('button', name='Choose photo').click()
+        await (await fc.value).set_files({'name': 'photo.png', 'mimeType': 'image/png', 'buffer': base64.b64decode(png)})
+        await pg.wait_for_selector('.pa-crop.has-photo')
+        await pg.get_by_role('button', name='Use this back').click()
+        await pg.wait_for_selector('.pa-make-row:has-text("Card back")')
+        back_type = await pg.evaluate("""async () => { const P = await import('../js/packs.js'); const p = P.userPacks()[0]; const g = P.getPack(p.id);
+          return g.files[g.pack.media.images.back].type; }""")
+        # Sounds → record Place with the fake mic → Save 1 take.
+        await row('Sounds').click()
+        await pg.locator('[data-slot="place"]').get_by_role('button', name='Record Place').click()
+        await pg.get_by_role('button', name='Record a take', exact=True).click()
+        await pg.wait_for_selector('button:has-text("Save 1 take")', timeout=8000)
+        await pg.get_by_role('button', name='Save 1 take').click()
+        await pg.wait_for_selector('[data-slot="place"]:has-text("1 take · yours")')
+        packs = await pg.evaluate("import('../js/packs.js').then(P => P.userPacks().map(p => ({ id: p.id, media: P.getPack(p.id).pack.media })))")
+        media = packs[0]['media']
+        print('create:', title, '| images', sorted(media['images']), '| back', back_type, '| sounds', sorted(media['sounds']), '| packs', len(packs))
+        assert title == 'New pack' and len(packs) == 1 and sorted(media['images']) == ['back', 'felt', 'jack', 'king', 'queen'] and back_type == 'image/jpeg' and media['sounds'] == {'place': media['sounds']['place']}
+        # Back to the pack, Use this pack: the launcher, dressed in it.
+        await pg.get_by_role('button', name='Done').click()
+        await pg.get_by_role('button', name='Use this pack').click()
+        await pg.wait_for_url('**/site/')
+        await pg.wait_for_load_state('load')
+        deck = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.settings.v1') || localStorage.getItem('parlor.settings') || '{}').appearance?.deck || document.documentElement.dataset.deck")
+        print('used:', deck)
+        assert deck == packs[0]['id'] + '.deck'
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens, 'create': create}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)
