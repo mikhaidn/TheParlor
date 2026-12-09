@@ -237,6 +237,7 @@
     "hoverClick_key": "Key only",
     "hoverWait": "Hover wait",
     "hoverWaitHelp": "How long to rest before it clicks. A ring fills while you wait.",
+    "hoverWait_300": "0.3 s",
     "hoverWait_600": "0.6 s",
     "hoverWait_900": "0.9 s",
     "hoverWait_1500": "1.5 s",

@@ -24,7 +24,7 @@ const TRACKPAD = { key: 'trackpad', label: 'trackpad', type: 'toggle', def: fals
 // Hover to click (dwell.js): rest the pointer to click, or hover and press the click key. The wait and
 // key rows only show while it's on (table.js → openSettings).
 const HOVER_CLICK = { key: 'hoverClick', label: 'hoverClick', type: 'choice', options: [['off', 'off'], ['on', 'on'], ['key', 'key']], def: 'off' };
-const HOVER_WAIT = { key: 'hoverWait', label: 'hoverWait', type: 'choice', options: [[600, '600'], [900, '900'], [1500, '1500'], [2500, '2500']], def: 900 };
+const HOVER_WAIT = { key: 'hoverWait', label: 'hoverWait', type: 'choice', options: [[300, '300'], [600, '600'], [900, '900'], [1500, '1500'], [2500, '2500']], def: 900 };
 const HOVER_KEY = { key: 'hoverKey', label: 'hoverKey', type: 'choice', options: [['space', 'space'], ['enter', 'enter'], ['f', 'f'], ['none', 'none']], def: 'space' };
 const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['play', TRACKPAD, 'input'], ['play', HOVER_CLICK, 'trackpad'], ['play', HOVER_WAIT, 'hoverClick'], ['play', HOVER_KEY, 'hoverWait'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
 for (const [group, row, after] of ADDED_ROWS) {

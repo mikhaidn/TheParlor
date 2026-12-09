@@ -762,17 +762,17 @@ async def dwell():
         off_rows = await rows()
         await pg.locator('[aria-labelledby="pl-set-play-hoverClick"]').get_by_role('radio', name='Rest').click()
         on_rows = await rows()
-        await pg.locator('[aria-labelledby="pl-set-play-hoverWait"]').get_by_role('radio', name='0.6 s').click()
+        await pg.locator('[aria-labelledby="pl-set-play-hoverWait"]').get_by_role('radio', name='0.3 s').click()
         saved = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.settings.v1')).play")
         await pg.get_by_role('button', name='Done').click(); await settled(pg)
         c = await pg.locator('[data-pile="tableau.0"] > .pl-card').last.bounding_box()
-        await pg.mouse.move(c['x'] + 20, c['y'] + 12); await pg.wait_for_timeout(150)
+        await pg.mouse.move(c['x'] + 20, c['y'] + 12); await pg.wait_for_timeout(100)
         early = await pg.locator('.pa-dwell-pop').count()
         await pg.wait_for_selector('.pa-dwell-pop', timeout=2000)
         late = await pg.locator('.pa-dwell-pop').count()
         lab_badge = await pg.evaluate("(localStorage.getItem('parlor.lab.v1') || '').includes('dwell') ? 1 : 0")
-        print('dwell from Settings: rows off', off_rows, '| rows on', on_rows, '| saved', {k: saved.get(k) for k in ('hoverClick','hoverWait','hoverKey')}, '| popup at 0.15 s / later', early, late, '| LAB badge', lab_badge)
-        assert off_rows == [False, False] and on_rows == [True, True] and saved['hoverClick'] == 'on' and saved['hoverWait'] == 600
+        print('dwell from Settings: rows off', off_rows, '| rows on', on_rows, '| saved', {k: saved.get(k) for k in ('hoverClick','hoverWait','hoverKey')}, '| popup at 0.1 s / later', early, late, '| LAB badge', lab_badge)
+        assert off_rows == [False, False] and on_rows == [True, True] and saved['hoverClick'] == 'on' and saved['hoverWait'] == 300
         assert early == 0 and late == 1 and lab_badge == 0
         print('errors', errs); assert not errs
         await b.close()
