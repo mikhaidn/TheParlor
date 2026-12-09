@@ -918,7 +918,7 @@ async def packscreens():
         print('add from file:', title, '|', meta, '|', warn, '| table', table, '| tile marked yours', tile)
         assert title == 'Add Porch?' and 'by Sam' in meta and 'felt.webp is missing' in warn and table == 'my.pack.porch.table' and tile == 1
         # How it works → Your packs → Remove.
-        await pg.get_by_role('button', name='How it works').click()
+        await pg.get_by_role('button', name='Template and your packs').click()
         mk = pg.locator('.pa-pack-sheet')
         steps = await mk.locator('.pa-step').count()
         listed = await mk.locator('[data-pack="my.pack.porch"]').count()
@@ -975,6 +975,21 @@ async def create():
         await pg.get_by_role('button', name='Cat').click()
         await pg.get_by_role('button', name='Use for court cards').click()
         await pg.wait_for_selector('.pa-make-row:has-text("3 of 3 are yours")')
+        # Felt → Pattern (pixel art on every picture), and one court card's own doodle.
+        await row('Felt').click()
+        await pg.get_by_role('tab', name='Pattern').click()
+        await pg.get_by_role('button', name='Bold').click()
+        await pg.get_by_role('button', name='Use this felt').click()
+        await pg.wait_for_selector('.pa-make-row:has-text("Felt"):has-text("Yours")')
+        await row('Court cards').click()
+        await pg.get_by_role('tab', name='Photos').click()
+        await pg.get_by_role('button', name='Picture for the Jack').click()
+        await pg.locator('.pa-pack-sheet').get_by_role('tab', name='Doodle').click()
+        await pg.locator('.pa-pack-sheet').get_by_role('button', name='Robot').click()
+        await pg.locator('.pa-pack-sheet').get_by_role('button', name='Use this').click()
+        await pg.wait_for_selector('.pa-pack-sheet', state='detached')
+        await pg.wait_for_selector('.pa-court-slot img')
+        await pg.get_by_role('button', name='Done').click()
         # A photo back: choose a picture, keep the default crop.
         png = await pg.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const g = c.getContext('2d');
           g.fillStyle = '#2d6a8f'; g.fillRect(0, 0, 400, 300); g.fillStyle = '#e8b04a'; g.fillRect(100, 50, 200, 200);
@@ -1006,8 +1021,11 @@ async def create():
         await pg.wait_for_url('**/site/')
         await pg.wait_for_load_state('load')
         deck = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.settings.v1') || localStorage.getItem('parlor.settings') || '{}').appearance?.deck || document.documentElement.dataset.deck")
-        print('used:', deck)
-        assert deck == packs[0]['id'] + '.deck'
+        tile = await pg.locator('.pa-tile-workshop .pl-tile-meta').text_content()
+        await pg.locator('.pa-tile-workshop').click()
+        await pg.wait_for_selector('.pa-make-title')
+        print('used:', deck, '| Workshop tile:', tile, '→', pg.url.split('/site/')[1])
+        assert deck == packs[0]['id'] + '.deck' and tile.startswith('1 pack of yours') and pg.url.endswith('/create/')
         print('errors', errs); assert not errs
         await b.close()
 

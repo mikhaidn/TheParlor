@@ -3,7 +3,8 @@ import { onPWAChange, promptInstall, applyUpdate } from './pwa.js';
 import { openSettings } from './table.js';
 import { read, write, formatTime } from './store.js';
 import { dailyNumber, summary } from './daily.js';
-import { t } from './strings.js';
+import { t, tp } from './strings.js';
+import { userPacks, onPacksChange } from './packs.js';
 import { labState, setLab } from './lab.js';
 
 await boot('./');
@@ -70,6 +71,29 @@ function renderTiles() {
 }
 renderTiles();
 addEventListener('parlor:stats-changed', renderTiles);
+
+// Workshop (create/): its own tile, not a corner of Settings → Look. Card editor first; Sound Studio one tap in.
+function workshopTile() {
+  const packs = userPacks().length;
+  const tile = P.GameTile({ game: 'freecell', title: t('launcher.workshopTitle'), meta: packs ? tp('launcher.workshopMine', packs) : t('launcher.workshopMeta'), onClick: go('create/') });
+  tile.classList.add('pa-tile-workshop');
+  const art = tile.querySelector('.pl-glyph');
+  if (art) art.replaceChildren(...workshopGlyph());
+  return tile;
+}
+/** A card with a pixel doodle on it, and sound bars: drawn with the tile glyphs' own parts. */
+function workshopGlyph() {
+  const NS = 'http://www.w3.org/2000/svg', out = [];
+  const rect = (x, y, w, h, cls, rx = 1.5) => { const e = document.createElementNS(NS, 'rect'); for (const [k, v] of Object.entries({ x, y, width: w, height: h, rx, class: cls })) e.setAttribute(k, v); out.push(e); };
+  rect(22, 8, 40, 56, 'g-card', 3);
+  const px = [[1, 0], [2, 0], [0, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2], [0, 3], [3, 3], [1, 4], [2, 4]];
+  for (const [x, y] of px) rect(28 + x * 7, 14 + y * 9, 6, 8, 'g-back', 1);
+  [14, 24, 34, 22, 12].forEach((h, i) => rect(74 + i * 8, 40 - h / 2, 5, h, 'g-back', 2));
+  return out;
+}
+function renderMake() { document.getElementById('make')?.replaceChildren(workshopTile()); }
+renderMake();
+onPacksChange(renderMake);
 
 document.getElementById('settings').addEventListener('click', () => openSettings());
 

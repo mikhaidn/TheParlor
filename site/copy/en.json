@@ -22,6 +22,10 @@
   },
 
   "launcher": {
+    "make": "Make your own",
+    "workshopTitle": "Workshop",
+    "workshopMeta": "Card backs, court cards, felt and sounds",
+    "workshopMine": { "one": "1 pack of yours · make another", "other": "{count} packs of yours · make another" },
     "today": "Today",
     "games": "Games",
     "install": "Install app",
@@ -455,7 +459,9 @@
     "description": "FreeCell and other classic card games.",
     "shortcutDaily": "Today’s deal",
     "shortcutDailyShort": "Daily",
-    "shortcutFreecell": "FreeCell"
+    "shortcutFreecell": "FreeCell",
+    "shortcutWorkshop": "Workshop",
+    "shortcutStudio": "Sound Studio"
   },
 
   "pages": {
@@ -833,14 +839,9 @@
     "ui": {
       "addTile": "Add a pack",
       "yoursTag": "Yours",
-      "makeTitle": "Make your own",
-      "makeHelp": "Download Classic as a starter pack, swap in your own pictures and sounds, then add it here.",
-      "downloadTemplate": "Download template",
-      "makeOpen": "How it works",
-      "create": "Create a pack",
-      "studio": "Open Sound Studio",
+      "makeOpen": "Template and your packs",
+      "workshopLink": "Make your own in the Workshop",
       "edit": "Edit",
-      "onThisPhone": "Packs you add stay on this device.",
       "addTitle": "Add {name}?",
       "fromFriend": "A friend sent a pack",
       "fromHost": "From {host}",
@@ -969,12 +970,21 @@
     "useThis": "Use this",
     "useFelt": "Use this felt",
     "useFace": "Use for court cards",
-    "courtsLead": "One photo each for the Jacks, Queens and Kings. The corners stay Parlor’s, so every game reads the same.",
-    "courtPhoto": "{card} photo",
+    "courtsLead": "A photo or a doodle each for the Jacks, Queens and Kings. The corners stay Parlor’s, so every game reads the same.",
+    "courtPhoto": "{card}",
+    "courtSlot": "Picture for the {card}",
+    "courtDoodleLead": "A face just for the {card}, with its crown. To give all three the same face, use the Doodle tab on Court cards.",
     "courtCropLead": "Drag and zoom so the face fills the frame.",
     "tint": "Tint by suit",
     "tintHelp": "Red suits warm, black suits cool.",
     "faceLead": "One little face makes all twelve court cards. Parlor adds the crown: none for Jacks, small for Queens, big for Kings.",
+    "feltPatternLead": "Fill one small square; it repeats softly across the table so the cards stay easy to read.",
+    "strength": "Strength",
+    "strengthOpt": {
+      "faint": "Faint",
+      "soft": "Soft",
+      "bold": "Bold"
+    },
     "feltLead": "Pick a photo for the table. It’s softened and darkened so the cards stay easy to read.",
     "studio": "Sound Studio",
     "studioLead": "Every sound the table makes. Keep Parlor’s, or record your own.",
