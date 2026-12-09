@@ -878,7 +878,61 @@ async def packs():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs}
+async def packscreens():
+    # The pack screens: Settings → Theme packs → Add a pack → check sheet → Add pack (and used);
+    # How it works → Your packs → Remove; a ?pack= link → "A friend sent a pack" → Add and use it.
+    import zipfile, io
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('pack.json', json.dumps({'kind': 'pack', 'id': 'my.pack.porch', 'name': 'Porch', 'author': {'name': 'Sam'},
+            'definitions': [{'kind': 'table', 'id': 'x', 'felt': {'light': '#5c4630', 'dark': '#3d2e20'}}], 'media': {'images': {'felt': 'images/felt.webp'}}}))
+    data = buf.getvalue()
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'freecell/?deal=1'); await board(pg)
+        await pg.get_by_role('button', name='Menu').click()
+        await pg.get_by_role('button', name='Settings').click()
+        async with pg.expect_file_chooser() as fc:
+            await pg.locator('.pa-theme-add').click()
+        await (await fc.value).set_files({'name': 'porch.parlor', 'mimeType': 'application/zip', 'buffer': data})
+        sheet = pg.locator('.pa-pack-sheet')
+        await sheet.wait_for()
+        title = await sheet.locator('.pl-sheet-title').text_content()
+        meta = await sheet.locator('.pa-pack-meta').text_content()
+        warn = await sheet.locator('.pa-pack-warn').text_content()
+        await sheet.get_by_role('button', name='Add pack').click()
+        await pg.wait_for_selector('.pa-pack-sheet', state='detached')
+        table = await pg.evaluate("document.documentElement.dataset.table")
+        tile = await pg.locator('.pa-theme', has_text='Porch').locator('.pa-theme-yours').count()
+        print('add from file:', title, '|', meta, '|', warn, '| table', table, '| tile marked yours', tile)
+        assert title == 'Add Porch?' and 'by Sam' in meta and 'felt.webp is missing' in warn and table == 'my.pack.porch.table' and tile == 1
+        # How it works → Your packs → Remove.
+        await pg.get_by_role('button', name='How it works').click()
+        mk = pg.locator('.pa-pack-sheet')
+        steps = await mk.locator('.pa-step').count()
+        listed = await mk.locator('[data-pack="my.pack.porch"]').count()
+        await mk.locator('[data-pack="my.pack.porch"]').get_by_role('button', name='Remove').click()
+        await pg.wait_for_selector('.pa-pack-sheet [data-pack="my.pack.porch"]', state='detached')
+        after = await pg.evaluate("document.documentElement.dataset.table")
+        print('make a pack: steps', steps, '| listed', listed, '| table after remove', after)
+        assert steps == 3 and listed == 1 and after == 'parlor.table.baize'
+        # A link: ?pack=… offers it, and the address is tidied.
+        await pg.context.route(lambda u: u.endswith('/porch.parlor') and '?' not in u, lambda r: r.fulfill(status=200, body=data, headers={'content-type': 'application/zip', 'access-control-allow-origin': '*'}))
+        await pg.goto(BASE+'freecell/?deal=1&pack=' + BASE + 'porch.parlor'); await board(pg)
+        link = pg.locator('.pa-pack-sheet')
+        await link.wait_for()
+        kicker = await link.locator('.pa-pack-kicker').text_content()
+        await link.get_by_role('button', name='Add and use it').click()
+        await pg.wait_for_selector('.pa-pack-sheet', state='detached')
+        url = pg.url; table = await pg.evaluate("document.documentElement.dataset.table")
+        print('from a link:', kicker, '| address', url, '| table', table)
+        assert kicker == 'A friend sent a pack' and 'pack=' not in url and 'deal=1' in url and table == 'my.pack.porch.table'
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

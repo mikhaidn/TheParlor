@@ -32,6 +32,14 @@ export function audioContext() { return start(); }
 
 export function heardSounds() { return heard.slice(); }
 
+/** Play one buffer now, at the current volume (a pack's "Hear it"). Plays even with Sound off: the player asked. */
+export function playBuffer(buf) {
+  const c = start();
+  if (!c) return;
+  c.resume().catch(() => {});
+  const src = c.createBufferSource(); src.buffer = buf; src.connect(master); src.start();
+}
+
 /** Slots that play recordings now (a pack's sounds). */
 export function recordedSlots() { return [...takes.keys()]; }
 

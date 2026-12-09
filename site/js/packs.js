@@ -130,6 +130,39 @@ export async function readPack(input) {
   let entries;
   if (head[0] === 0x50 && head[1] === 0x4b) entries = await readZip(buf);
   else entries = { 'pack.json': new Uint8Array(buf) };
+  return readEntries(entries);
+}
+
+/** A folder picked with showDirectoryPicker (Make a pack → Watch a folder): read like a zip. */
+export async function readFolder(dir) {
+  const entries = {};
+  let n = 0;
+  const walk = async (d, pre) => {
+    for await (const [name, h] of d.entries()) {
+      if (name.startsWith('.') || ++n > LIMITS.files * 2) continue;
+      if (h.kind === 'directory') { if (!pre && ['images', 'sounds'].includes(name)) await walk(h, name + '/'); }
+      else entries[pre + name] = new Uint8Array(await (await h.getFile()).arrayBuffer());
+    }
+  };
+  await walk(dir, '');
+  return readEntries(entries);
+}
+
+/** A fingerprint of the folder's files (names, sizes, times), to notice a save. */
+export async function folderStamp(dir) {
+  const parts = [];
+  const walk = async (d, pre) => {
+    for await (const [name, h] of d.entries()) {
+      if (name.startsWith('.')) continue;
+      if (h.kind === 'directory') { if (!pre) await walk(h, name + '/'); }
+      else { const f = await h.getFile(); parts.push(`${pre}${name}:${f.size}:${f.lastModified}`); }
+    }
+  };
+  await walk(dir, '');
+  return parts.sort().join('|');
+}
+
+async function readEntries(entries) {
   const jsonBytes = entries['pack.json'];
   if (!jsonBytes) throw new PackError('packs.err.noJson');
   if (jsonBytes.length > LIMITS.json) throw new PackError('packs.err.tooBig', { mb: LIMITS.json / 1e6 });
@@ -199,16 +232,16 @@ async function tx(mode, fn) {
   });
 }
 
-const installed = new Map(); // id → { pack, files, urls }
+const installed = new Map(); // id → { pack, files, urls, at }
 const listeners = new Set();
 /** Called whenever packs are added or removed (Settings refreshes its picker). */
 export function onPacksChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
 /** Packs installed on this device: [{ id, name, deck, table, pack }]. */
 export function userPacks() {
-  return [...installed.values()].map(({ pack }) => ({ id: pack.id, name: pack.name, ...themeOf(pack), pack }));
+  return [...installed.values()].map(({ pack, at }) => ({ id: pack.id, name: pack.name, at, ...themeOf(pack), pack }));
 }
-function themeOf(pack) {
+export function themeOf(pack) {
   const defs = pack.definitions || [];
   return {
     deck: (defs.find((d) => d.kind === 'deck') || {}).id || 'parlor.deck.classic',
@@ -218,8 +251,9 @@ function themeOf(pack) {
 
 /** Install (or replace) a pack read by readPack(). */
 export async function installPack({ pack, files }) {
-  await tx('readwrite', (s) => s.put({ id: pack.id, pack, files, at: Date.now() }));
-  mount(pack, files);
+  const at = Date.now();
+  await tx('readwrite', (s) => s.put({ id: pack.id, pack, files, at }));
+  mount(pack, files, at);
   decoded.delete(pack.id);
   listeners.forEach((f) => f());
   return pack;
@@ -235,27 +269,27 @@ export async function removePack(id) {
 export async function loadPacks() {
   try {
     const all = await tx('readonly', (s) => s.getAll());
-    for (const { pack, files } of all || []) mount(pack, files);
+    for (const { pack, files, at } of all || []) mount(pack, files, at);
   } catch { /* no storage (private browsing): only built-in packs */ }
 }
 
-/** Add a pack from a link (?pack=…): fetched, read and installed like a file. */
-export async function installFromUrl(url) {
+/** Read a pack from a link (?pack=…), like a file. Nothing is installed until the player says so. */
+export async function readPackUrl(url) {
   let res;
   try { res = await fetch(url, { mode: 'cors' }); } catch { throw new PackError('packs.err.fetch'); }
   if (!res.ok) throw new PackError('packs.err.fetch');
-  const r = await readPack(await res.arrayBuffer());
-  await installPack(r);
-  return r;
+  const buf = await res.arrayBuffer();
+  if (buf.byteLength > LIMITS.total) throw new PackError('packs.err.tooBig', { mb: LIMITS.total / 1e6 });
+  return { ...(await readPack(buf)), bytes: buf.byteLength };
 }
 
 // ---------- showing a pack: pictures as scoped CSS, sounds as takes ----------
-function mount(pack, files) {
+function mount(pack, files, at) {
   unmount(pack.id);
   P.defs.register(pack);
   const urls = {};
   for (const [k, path] of Object.entries(pack.media.images)) urls[k] = URL.createObjectURL(files[path]);
-  installed.set(pack.id, { pack, files, urls });
+  installed.set(pack.id, { pack, files, urls, at });
   const { deck, table } = themeOf(pack);
   const css = [];
   const q = (s) => s.replace(/["\\]/g, '');

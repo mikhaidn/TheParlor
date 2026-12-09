@@ -13,6 +13,7 @@ import { read, write, remove, formatTime } from './store.js';
 import { P, getSettings, setSettings, THEMES } from './boot.js';
 import { cascade } from './celebrate.js';
 import { sound } from './sound.js';
+import { addPackTile, makeYourOwn, useToast } from './pack-screens.js';
 import { statsGroup } from './stats-file.js';
 import { t, tp, dsText, localize } from './strings.js';
 import { attachTrackpad } from './trackpad.js';
@@ -169,6 +170,7 @@ function themeGroup(onChange) {
     art.setAttribute('aria-hidden', 'true');
     const name = el('span', 'pa-theme-name', th.user ? th.name : t('settingsRows.theme.' + th.id));
     const check = el('span', 'pa-theme-check');
+    if (th.user) name.appendChild(el('span', 'pa-theme-yours', t('packs.ui.yoursTag')));
     name.appendChild(check);
     b.append(art, name);
     b.addEventListener('click', () => {
@@ -181,7 +183,11 @@ function themeGroup(onChange) {
     grid.appendChild(b);
   }
   mark();
+  // Packs you can add (pack-screens.js): an "Add a pack" tile, then "Make your own".
+  const changed = () => { group.replaceWith(themeGroup(onChange)); onChange && onChange(); };
+  grid.appendChild(addPackTile(changed));
   group.appendChild(grid);
+  group.appendChild(makeYourOwn(changed));
   return group;
 }
 
@@ -1331,3 +1337,6 @@ export function mountGame(host, o) {
   };
   return ctl;
 }
+
+// Pack screens show their messages with the same toast.
+useToast((msg) => toast(msg));

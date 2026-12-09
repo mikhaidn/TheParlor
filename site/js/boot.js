@@ -7,6 +7,7 @@ import { showRecorder } from './recorder.js';
 import { initDwell } from './dwell.js';
 import { configureSound, sound } from './sound.js';
 import { loadPacks, userPacks, applyPackSounds, onPacksChange } from './packs.js';
+import { offerPackFromAddress } from './pack-screens.js';
 
 export const P = window.Parlor;
 
@@ -136,6 +137,7 @@ export async function boot(root) {
   syncUserThemes();
   onPacksChange(() => { syncUserThemes(); applyAll(); });
   applyAll(); // again, now that pack decks/tables exist
+  offerPackFromAddress(); // ?pack=<link> offers that pack (no wait: the page carries on)
   if (recorderOn()) showRecorder();
   initDwell(() => settings.play); // hover to click: idle until Settings → Hover to click turns it on
 
