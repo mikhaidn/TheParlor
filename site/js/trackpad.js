@@ -54,7 +54,7 @@ export function attachTrackpad(table, pad, opts) {
   // Only the table and what floats over it (move popups, sheets) count: a sticky page header over the
   // table is skipped.
   const under = () => document.elementsFromPoint(x, y).find((el) => !el.closest('.pa-cursor, .pa-dwell, .pa-trackpad')
-    && (table.contains(el) || el.closest('.pa-dwell-pop, .pl-scrim'))) || table;
+    && (table.contains(el) || el.closest('.pa-moves, .pl-scrim'))) || table;
   function send(type) {
     const target = under();
     target.dispatchEvent(new PointerEvent(type, {

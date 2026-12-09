@@ -442,6 +442,7 @@ export function mountGame(host, o) {
     placeBoard();
     trackpad?.refresh();
     animateFrom(rects, anim);
+    if (hint) requestAnimationFrame(drawHint); else { hintLayer?.remove(); hintLayer = null; }
   }
 
   /**
@@ -865,7 +866,7 @@ export function mountGame(host, o) {
   };
   const nameAt = (pid) => (topEl(pid) && topEl(pid).getAttribute('aria-label')) || '';
   function unglow() { host.querySelectorAll('.pa-dwell-target').forEach((x) => x.classList.remove('pa-dwell-target')); }
-  function closePop() { if (pop) { pop.el.remove(); pop = null; unglow(); } }
+  function closePop() { if (pop) { pop.el.remove(); pop.cardEl?.classList.remove('pa-move-from'); pop = null; unglow(); } }
   function movesFor(loc) {
     const out = [], seen = new Set();
     const order = { home: 0, play: 0, pair: 1, on: 1, cell: 2, empty: 3 };
@@ -919,45 +920,103 @@ export function mountGame(host, o) {
       if (r.ok) { commit({ from: m.from, index: m.index, to: r.to }, null, { why: 'hover home', chain: !first }); first = false; }
     }
   }
+  /** The drawn element of the card at loc (a long pile shows only its top cards). */
+  function cardAt(loc) {
+    const pe = host.querySelector(`[data-pile="${loc.pid}"]`);
+    if (!pe) return null;
+    const drawn = pe.classList.contains('pl-pile') ? [...pe.querySelectorAll(':scope > .pl-card')] : [pe];
+    return drawn[Math.max(0, loc.index - (engine.pile(state, loc.pid).length - drawn.length))] || pe;
+  }
+  /**
+   * Arrows from a card to places it can go (design M2): a fixed layer over the page, arrows drawn in
+   * SVG, best one brass and solid, the rest dashed. With pick, each destination gets a numbered
+   * target button laid over it (rest on it, click it, or press its number).
+   */
+  function drawArrows(fromEl, dests, pick, cls) {
+    const layer = document.createElement('div');
+    layer.className = 'pa-moves ' + cls;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('width', innerWidth); svg.setAttribute('height', innerHeight);
+    const mk = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.appendChild(n); return n; };
+    const defs = mk('defs', {}, svg);
+    for (const id of ['pa-ah-best', 'pa-ah']) {
+      const m = mk('marker', { id, viewBox: '0 0 10 10', refX: 7, refY: 5, markerWidth: 4.5, markerHeight: 4.5, orient: 'auto' }, defs);
+      mk('path', { d: 'M0 0L10 5L0 10z', class: id }, m);
+    }
+    layer.appendChild(svg);
+    const a = fromEl.getBoundingClientRect();
+    const sx = a.left + a.width / 2, sy = a.top + Math.min(a.height / 2, 14);
+    dests.forEach((d, i) => {
+      const el = topEl(d.to);
+      if (!el) return;
+      const b = el.getBoundingClientRect();
+      const cx = b.left + b.width / 2;
+      // Land on the near edge: the bottom of a pile above the card, the top of one below it.
+      const ey = b.top + b.height / 2 < sy ? b.bottom - 6 : b.top + 8;
+      const dx = cx - sx, dy = ey - sy, len = Math.hypot(dx, dy) || 1;
+      const bend = Math.min(60, len * 0.22) * (i % 2 ? -1 : 1);
+      const qx = (sx + cx) / 2 - (dy / len) * bend, qy = (sy + ey) / 2 + (dx / len) * bend;
+      const path = `M${sx.toFixed(1)} ${sy.toFixed(1)} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${cx.toFixed(1)} ${ey.toFixed(1)}`;
+      const best = i === 0;
+      mk('path', { d: path, class: 'pa-arrow-shadow' }, svg);
+      mk('path', { d: path, class: 'pa-arrow' + (best ? ' is-best' : ''), 'marker-end': `url(#pa-ah${best ? '-best' : ''})` }, svg);
+      if (!pick) return;
+      const tb = Object.assign(document.createElement('button'), { type: 'button', className: 'pa-move-target' + (best ? ' is-best' : '') });
+      tb.setAttribute('aria-label', `${i + 1}. ${d.label}`);
+      Object.assign(tb.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' });
+      tb.appendChild(Object.assign(document.createElement('span'), { className: 'pa-move-num', textContent: String(i + 1) }));
+      tb.addEventListener('pointerenter', () => { unglow(); el.classList.add('pa-dwell-target'); });
+      tb.addEventListener('pointerleave', unglow);
+      tb.addEventListener('click', () => pick(d));
+      layer.appendChild(tb);
+    });
+    document.body.appendChild(layer);
+    return layer;
+  }
   function openPop(loc) {
     closePop();
     const opts = movesFor(loc);
-    const pe = host.querySelector(`[data-pile="${loc.pid}"]`);
-    const drawn = pe.classList.contains('pl-pile') ? [...pe.querySelectorAll(':scope > .pl-card')] : [pe];
-    const cardEl = drawn[Math.max(0, loc.index - (engine.pile(state, loc.pid).length - drawn.length))] || pe;
-    const el = document.createElement('div');
-    el.className = 'pa-dwell-pop';
-    el.setAttribute('role', 'menu');
-    el.appendChild(Object.assign(document.createElement('p'), { className: 'pa-dwell-title', textContent: opts.length ? t('dwell.canGo', { card: cardEl.getAttribute('aria-label') || '' }) : t('dwell.none') }));
-    opts.forEach((o, i) => {
-      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pa-dwell-opt' + (i === 0 ? ' is-best' : ''), textContent: o.label });
-      b.setAttribute('role', 'menuitem');
-      b.addEventListener('pointerenter', () => { unglow(); topEl(o.to)?.classList.add('pa-dwell-target'); });
-      b.addEventListener('pointerleave', unglow);
-      b.addEventListener('click', () => { closePop(); selection = null; clearHint(); commit({ from: loc.pid, index: loc.index, to: o.to }, null, { why: 'hover menu' }); });
-      el.appendChild(b);
-    });
-    document.body.appendChild(el);
-    const r = cardEl.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
-    let x = r.right + 8;
-    if (x + w > innerWidth - 8) x = r.left - w - 8;
-    el.style.left = Math.max(8, x) + 'px';
-    el.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px';
-    pop = { el, loc, awayAt: 0 };
+    const cardEl = cardAt(loc);
+    if (!cardEl) return;
+    if (!opts.length) { toast(t('dwell.none')); return; }
+    const choose = (o) => { closePop(); selection = null; clearHint(); commit({ from: loc.pid, index: loc.index, to: o.to }, null, { why: 'hover menu' }); };
+    const el = drawArrows(cardEl, opts, choose, 'is-choices');
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', t('dwell.canGo', { card: cardEl.getAttribute('aria-label') || '' }));
+    cardEl.classList.add('pa-move-from');
+    pop = { el, loc, awayAt: 0, opts, choose, cardEl };
   }
-  // The popup closes once the pointer has been away from it and its card for a moment.
+  // Hint (design M2): one brass arrow from the hinted card to where it goes, while the hint shows.
+  let hintLayer = null;
+  function drawHint() {
+    hintLayer?.remove(); hintLayer = null;
+    if (!hint || hint.kind === 'stock' || !hint.from || !hint.to) return;
+    const fromEl = cardAt({ pid: hint.from, index: hint.index });
+    if (fromEl) hintLayer = drawArrows(fromEl, [{ to: hint.to }], null, 'is-hint');
+  }
+  // The arrows close once the pointer has been away from the card and its targets for a moment.
   const popAway = (e) => {
     if (!pop) return;
     const here = pop.el.contains(e.target) || (e.target.closest && e.target.closest(`[data-pile="${pop.loc.pid}"]`));
     if (here) { pop.awayAt = 0; return; }
     if (!pop.awayAt) pop.awayAt = performance.now();
-    else if (performance.now() - pop.awayAt > 900) closePop();
+    else if (performance.now() - pop.awayAt > 1500) closePop();
   };
   const popDown = (e) => { if (pop && !pop.el.contains(e.target)) closePop(); };
-  const popKey = (e) => { if (e.key === 'Escape') closePop(); };
+  const popKey = (e) => {
+    if (!pop) return;
+    if (e.key === 'Escape') { closePop(); return; }
+    const n = /^[1-9]$/.test(e.key) ? +e.key : 0;
+    if (n && pop.opts[n - 1]) { e.preventDefault(); e.stopPropagation(); pop.choose(pop.opts[n - 1]); }
+  };
+  const popGone = () => closePop();
+  addEventListener('scroll', popGone, { passive: true });
+  addEventListener('resize', popGone);
   addEventListener('pointermove', popAway, { passive: true });
   addEventListener('pointerdown', popDown, true);
-  addEventListener('keydown', popKey);
+  addEventListener('keydown', popKey, true);
   const offDwell = addDwellTarget((el) => {
     if (!host.contains(el) || !(el.closest && el.closest('.pl-board [data-pile]'))) return undefined; // not a pile: buttons etc.
     const loc = locate(el);
@@ -1355,8 +1414,9 @@ export function mountGame(host, o) {
       removeEventListener('pagehide', save);
       removeEventListener('resize', placeBoard);
       trackpad?.destroy();
-      offDwell(); closePop();
-      removeEventListener('pointermove', popAway); removeEventListener('pointerdown', popDown, true); removeEventListener('keydown', popKey);
+      offDwell(); closePop(); hintLayer?.remove();
+      removeEventListener('scroll', popGone); removeEventListener('resize', popGone);
+      removeEventListener('pointermove', popAway); removeEventListener('pointerdown', popDown, true); removeEventListener('keydown', popKey, true);
       host.replaceChildren();
     },
   };

@@ -681,15 +681,15 @@ async def dwell():
         moves = lambda: pg.locator('.lab-table .pl-stat-value').nth(1).text_content()
         c = await pg.locator('.lab-table [data-pile="tableau.0"] > .pl-card').last.bounding_box()
         await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_timeout(500)
-        opts = await pg.locator('.pa-dwell-pop .pa-dwell-opt').all_text_contents()
-        o = await pg.locator('.pa-dwell-pop .pa-dwell-opt').first.bounding_box()
+        opts = await pg.locator('.pa-moves .pa-move-target').all_text_contents()
+        o = await pg.locator('.pa-moves .pa-move-target').first.bounding_box()
         await pg.mouse.move(o['x'] + 20, o['y'] + o['height'] / 2, steps=3); await pg.wait_for_timeout(500); await settled(pg)
         m1 = await moves()
         u = await pg.locator('.lab-table button', has_text='Undo').bounding_box()
         await pg.mouse.move(u['x'] + 10, u['y'] + 10, steps=3); await pg.wait_for_timeout(500); await settled(pg)
         m2 = await moves()
         print('dwell: options', opts, '| moves after resting on the first', m1, '| after resting on Undo', m2)
-        assert opts and int(m1) >= 1 and m2 == '0' and await pg.locator('.pa-dwell-pop').count() == 0  # (a card sent home can set off auto-moves)
+        assert opts and int(m1) >= 1 and m2 == '0' and await pg.locator('.pa-moves.is-choices').count() == 0  # (a card sent home can set off auto-moves)
         # The click key: hover, press Space, no waiting (dwell time set long so only the key can fire).
         await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'dwell.mode':'key'},tokens:{light:{},dark:{}},fonts:{}}))")
         await pg.goto(BASE+'lab/'); await board(pg)
@@ -697,11 +697,11 @@ async def dwell():
         for col in range(8):
             c = await pg.locator(f'.lab-table [data-pile="tableau.{col}"] > .pl-card').last.bounding_box()
             await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_timeout(100)
-            before = await pg.locator('.pa-dwell-pop').count()
+            before = await pg.locator('.pa-moves.is-choices').count()
             await pg.keyboard.press(' '); await pg.wait_for_timeout(80)
-            if await pg.locator('.pa-dwell-pop .pa-dwell-opt').count(): break
+            if await pg.locator('.pa-moves .pa-move-target').count(): break
             await pg.mouse.move(5, 5); await pg.wait_for_timeout(50)
-        o = await pg.locator('.pa-dwell-pop .pa-dwell-opt').first.bounding_box()
+        o = await pg.locator('.pa-moves .pa-move-target').first.bounding_box()
         await pg.mouse.move(o['x'] + 20, o['y'] + o['height'] / 2, steps=3); await pg.keyboard.press(' '); await settled(pg)
         mk = await moves()
         print('click key: popup before Space', before, '| moves after Space on a choice', mk)
@@ -723,7 +723,7 @@ async def dwell():
         h0 = await col.count()
         c = await col.nth(h0 - 2).bounding_box()
         await pg.mouse.move(c['x'] + 20, c['y'] + 10, steps=3); await pg.wait_for_timeout(500); await settled(pg)
-        popup, h1 = await pg.locator('.pa-dwell-pop').count(), await col.count()
+        popup, h1 = await pg.locator('.pa-moves.is-choices').count(), await col.count()
         await pg.mouse.move(5, 5); await pg.get_by_role('button', name='Undo').click(); await settled(pg)
         h2 = await col.count()
         print('dwell home chain: popup', popup, '| column', h0, '→', h1, '| after one Undo', h2)
@@ -744,7 +744,7 @@ async def dwell():
             ev('pointerdown');
             for (let n = 0; n < 40; n++) { const p = cur(), dx = c.left + 12 - p.x, dy = c.top + 10 - p.y; if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) break; fx += dx / 4.4; fy += dy / 4.4; ev('pointermove'); }
             await new Promise((r) => setTimeout(r, 500));
-            const n = document.querySelectorAll('.pa-dwell-pop .pa-dwell-opt').length;
+            const n = document.querySelectorAll('.pa-moves .pa-move-target').length;
             ev('pointerup');
             if (n) return n;
           }
@@ -767,9 +767,9 @@ async def dwell():
         await pg.get_by_role('button', name='Done').click(); await settled(pg)
         c = await pg.locator('[data-pile="tableau.0"] > .pl-card').last.bounding_box()
         await pg.mouse.move(c['x'] + 20, c['y'] + 12); await pg.wait_for_timeout(100)
-        early = await pg.locator('.pa-dwell-pop').count()
-        await pg.wait_for_selector('.pa-dwell-pop', timeout=2000)
-        late = await pg.locator('.pa-dwell-pop').count()
+        early = await pg.locator('.pa-moves.is-choices').count()
+        await pg.wait_for_selector('.pa-moves.is-choices', timeout=2000)
+        late = await pg.locator('.pa-moves.is-choices').count()
         lab_badge = await pg.evaluate("(localStorage.getItem('parlor.lab.v1') || '').includes('dwell') ? 1 : 0")
         print('dwell from Settings: rows off', off_rows, '| rows on', on_rows, '| saved', {k: saved.get(k) for k in ('hoverClick','hoverWait','hoverKey')}, '| popup at 0.1 s / later', early, late, '| LAB badge', lab_badge)
         assert off_rows == [False, False] and on_rows == [True, True] and saved['hoverClick'] == 'on' and saved['hoverWait'] == 300
@@ -779,11 +779,19 @@ async def dwell():
         await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)
         c = await pg.locator('[data-pile="tableau.0"] > .pl-card').last.bounding_box()
         await pg.mouse.click(c['x'] + 20, c['y'] + 12, button='right'); await pg.wait_for_timeout(50)
-        rc_opts = await pg.locator('.pa-dwell-opt').all_text_contents()
-        await pg.locator('.pa-dwell-opt').first.click(); await settled(pg)
+        rc_opts = await pg.locator('.pa-move-target').all_text_contents()
+        arrows = await pg.locator('.pa-moves.is-choices .pa-arrow').count()
+        await pg.keyboard.press('1'); await settled(pg)
         rc_moves = int(await pg.locator('.pl-stat-value').nth(1).text_content())
-        print('right-click shows moves:', rc_opts, '| moves after picking one', rc_moves)
-        assert rc_opts and rc_moves >= 1
+        print('right-click shows moves as arrows:', arrows, 'arrows, targets', rc_opts, '| moves after pressing 1', rc_moves)
+        assert rc_opts and rc_opts[0] == '1' and arrows == len(rc_opts) and rc_moves >= 1 and await pg.locator('.pa-moves').count() == 0
+        # Hint: one brass arrow from the card to where it goes, gone with the hint.
+        await pg.locator('.pl-bar-actions').get_by_role('button', name='Hint').click(); await pg.wait_for_timeout(120)
+        hint_arrows = await pg.locator('.pa-moves.is-hint .pa-arrow').count()
+        await pg.locator('.pl-bar-actions').get_by_role('button', name='Undo').click(); await settled(pg)
+        hint_after = await pg.locator('.pa-moves.is-hint').count()
+        print('hint arrow:', hint_arrows, '| after the next move', hint_after)
+        assert hint_arrows == 1 and hint_after == 0
         print('errors', errs); assert not errs
         await b.close()
 
