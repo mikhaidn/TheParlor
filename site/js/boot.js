@@ -26,7 +26,9 @@ const TRACKPAD = { key: 'trackpad', label: 'trackpad', type: 'toggle', def: fals
 const HOVER_CLICK = { key: 'hoverClick', label: 'hoverClick', type: 'choice', options: [['off', 'off'], ['on', 'on'], ['key', 'key']], def: 'off' };
 const HOVER_WAIT = { key: 'hoverWait', label: 'hoverWait', type: 'choice', options: [[300, '300'], [600, '600'], [900, '900'], [1500, '1500'], [2500, '2500']], def: 900 };
 const HOVER_KEY = { key: 'hoverKey', label: 'hoverKey', type: 'choice', options: [['space', 'space'], ['enter', 'enter'], ['f', 'f'], ['none', 'none']], def: 'space' };
-const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['play', TRACKPAD, 'input'], ['play', HOVER_CLICK, 'trackpad'], ['play', HOVER_WAIT, 'hoverClick'], ['play', HOVER_KEY, 'hoverWait'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
+// Right-click (or two-finger click) on a card: play its best move, show its moves (the hover popup), or nothing.
+const RIGHT_CLICK = { key: 'rightClick', label: 'rightClick', type: 'choice', options: [['best', 'best'], ['moves', 'moves'], ['off', 'off']], def: 'best' };
+const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['play', TRACKPAD, 'input'], ['play', HOVER_CLICK, 'trackpad'], ['play', HOVER_WAIT, 'hoverClick'], ['play', HOVER_KEY, 'hoverWait'], ['play', RIGHT_CLICK, 'hoverKey'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
 for (const [group, row, after] of ADDED_ROWS) {
   const g = P.settings.schema.find((x) => x.id === group);
   if (g && !g.rows.some((r) => r.key === row.key)) {
@@ -120,7 +122,7 @@ export async function boot(root) {
   SOUND.title = t('settingsRows.soundGroup');
   Object.assign(SOUND.rows[0], { label: t('settingsRows.soundOn'), help: t('settingsRows.soundOnHelp') });
   Object.assign(SOUND.rows[1], { label: t('settingsRows.soundVolume'), options: [[1, t('settingsRows.volumeQuiet')], [2, t('settingsRows.volumeMedium')], [3, t('settingsRows.volumeLoud')]] });
-  for (const row of [HOVER_CLICK, HOVER_WAIT, HOVER_KEY]) {
+  for (const row of [HOVER_CLICK, HOVER_WAIT, HOVER_KEY, RIGHT_CLICK]) {
     row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help');
     row.options = row.options.map(([v]) => [v, t(`settingsRows.${row.key}_${v}`)]);
   }

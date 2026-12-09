@@ -774,6 +774,16 @@ async def dwell():
         print('dwell from Settings: rows off', off_rows, '| rows on', on_rows, '| saved', {k: saved.get(k) for k in ('hoverClick','hoverWait','hoverKey')}, '| popup at 0.1 s / later', early, late, '| LAB badge', lab_badge)
         assert off_rows == [False, False] and on_rows == [True, True] and saved['hoverClick'] == 'on' and saved['hoverWait'] == 300
         assert early == 0 and late == 1 and lab_badge == 0
+        # Settings → Right-click a card → Show its moves: the hover popup, at once, with hover off.
+        await pg.evaluate("localStorage.setItem('parlor.settings.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('parlor.settings.v1')), play: { ...JSON.parse(localStorage.getItem('parlor.settings.v1')).play, hoverClick: 'off', rightClick: 'moves' } })); localStorage.removeItem('parlor.game.freecell')")
+        await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)
+        c = await pg.locator('[data-pile="tableau.0"] > .pl-card').last.bounding_box()
+        await pg.mouse.click(c['x'] + 20, c['y'] + 12, button='right'); await pg.wait_for_timeout(50)
+        rc_opts = await pg.locator('.pa-dwell-opt').all_text_contents()
+        await pg.locator('.pa-dwell-opt').first.click(); await settled(pg)
+        rc_moves = int(await pg.locator('.pl-stat-value').nth(1).text_content())
+        print('right-click shows moves:', rc_opts, '| moves after picking one', rc_moves)
+        assert rc_opts and rc_moves >= 1
         print('errors', errs); assert not errs
         await b.close()
 
@@ -1057,7 +1067,7 @@ async def settingsnav():
             await pg.get_by_role('button', name='Back to Settings').click()
         print('settings: menu quick', quick, '| rows', len(ids), '| after questions', after_q, '| picked', pressed, '| pages', pages)
         assert quick == ['Trackpad', 'Low table', 'Sound', 'Rank colors']
-        assert len(ids) == 28 and placed and after_q == ['low', True, True, 'safe'] and 'Lying down' in pressed and 'Hints + next cards' in pressed
+        assert len(ids) == 29 and placed and after_q == ['low', True, True, 'safe'] and 'Lying down' in pressed and 'Hints + next cards' in pressed
         assert all(n > 0 for n in pages.values())
         # The quick switch: Trackpad on → the pad holds the game's buttons, the bar keeps title and stats.
         await pg.locator('.pa-set-home .pa-quick-row', has_text='Trackpad').get_by_role('switch').click()
