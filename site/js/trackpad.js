@@ -73,6 +73,7 @@ export function attachTrackpad(table, pad, opts) {
   };
 
   pad.addEventListener('pointerdown', (e) => {
+    if (e.target.closest && e.target.closest('.pa-pad-btns')) return; // the pad's thumb buttons are plain buttons
     e.preventDefault();
     // The first finger on the screen (isPrimary) means every earlier finger has lifted, even if its
     // lift never reached the pad. Forget them, or the pad would treat this finger as a second one

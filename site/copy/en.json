@@ -1021,5 +1021,59 @@
     "noMic": "Parlor can’t use the microphone. Allow it in your browser’s settings.",
     "saveTakes": { "one": "Save 1 take", "other": "Save {count} takes" },
     "saveNone": "Record a take first"
+  },
+
+  "settingsNav": {
+    "back": "Back to Settings",
+    "on": "On",
+    "off": "Off",
+    "quick": "Quick switches",
+    "quickMenu": "Quick settings",
+    "quickRow": {
+      "trackpad": "Trackpad",
+      "low": "Low table",
+      "sound": "Sound",
+      "rankColors": "Rank colors"
+    },
+    "allSettings": "All settings",
+    "allSettingsHelp": "Look, controls, help, sound, games and your data",
+    "q": {
+      "where": {
+        "title": "Where are you playing?",
+        "sitting": "Sitting up",
+        "lying": "Lying down",
+        "desk": "At a desk"
+      },
+      "move": {
+        "title": "How do you move cards?",
+        "tap": "Tap and drag",
+        "pad": "Trackpad pad",
+        "hover": "Hover to click"
+      },
+      "look": {
+        "title": "How should it look?",
+        "rankColors": "Rank colors"
+      },
+      "help": {
+        "title": "How much help?",
+        "none": "None",
+        "hints": "Hints",
+        "next": "Hints + next cards",
+        "auto": "Auto-finish"
+      }
+    },
+    "section": {
+      "look": "Look",
+      "controls": "Controls",
+      "where": "Where you play",
+      "help": "Help",
+      "sound": "Sound",
+      "games": "Games",
+      "data": "Your data",
+      "more": "More"
+    },
+    "autoMove": "auto-move {v}",
+    "gamesSummary": "FreeCell {cells} cells · Klondike draw {draw} · Spider {suits}",
+    "dataSummary": "Settings file · stats file"
   }
 }

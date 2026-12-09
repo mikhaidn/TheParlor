@@ -64,6 +64,10 @@ async def new_ctx(b, viewport):
 # PARLOR_ANIM_RATE=1 plays at real speed.
 ANIM_RATE = float(os.environ.get('PARLOR_ANIM_RATE', '10'))
 
+async def section(pg, name):
+    # Settings → one of its section pages (settings-home.js).
+    await pg.locator('.pa-set-section-row', has_text=name).click()
+
 async def new_page(ctx):
     pg = await ctx.new_page()
     if ANIM_RATE != 1:
@@ -348,6 +352,7 @@ async def nextcards():
         before = await pg.locator('.pl-card.is-next').count()
         await pg.get_by_role('button', name='Menu').click()
         await pg.get_by_role('button', name='Settings').click()
+        await section(pg, 'Help')
         await pg.get_by_role('switch', name='Highlight next cards').click()
         await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
         labels = await pg.locator('.pl-card.is-next').evaluate_all("e => e.map(x => x.getAttribute('aria-label'))")
@@ -433,6 +438,7 @@ async def solitaire():
         assert int(moves3) == int(moves) - 1, (moves, moves3)
         # Settings → Klondike → Draw: Three applies to the next game.
         await pg.get_by_role('button', name='Menu').click(); await pg.get_by_role('button', name='Settings').click()
+        await section(pg, 'Games')
         await pg.locator('.pl-set-group', has_text='Klondike').get_by_role('radio', name='Three').click()
         await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
         # A fixed deal (a random one can send a drawn ace straight home, leaving two showing).
@@ -687,10 +693,14 @@ async def dwell():
         # The click key: hover, press Space, no waiting (dwell time set long so only the key can fire).
         await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'dwell.mode':'key'},tokens:{light:{},dark:{}},fonts:{}}))")
         await pg.goto(BASE+'lab/'); await board(pg)
-        c = await pg.locator('.lab-table [data-pile="tableau.2"] > .pl-card').last.bounding_box()
-        await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_timeout(100)
-        before = await pg.locator('.pa-dwell-pop').count()
-        await pg.keyboard.press(' '); await pg.wait_for_timeout(50)
+        # The Lab deals at random: use the first column whose bottom card has a move (a popup).
+        for col in range(8):
+            c = await pg.locator(f'.lab-table [data-pile="tableau.{col}"] > .pl-card').last.bounding_box()
+            await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_timeout(100)
+            before = await pg.locator('.pa-dwell-pop').count()
+            await pg.keyboard.press(' '); await pg.wait_for_timeout(80)
+            if await pg.locator('.pa-dwell-pop .pa-dwell-opt').count(): break
+            await pg.mouse.move(5, 5); await pg.wait_for_timeout(50)
         o = await pg.locator('.pa-dwell-pop .pa-dwell-opt').first.bounding_box()
         await pg.mouse.move(o['x'] + 20, o['y'] + o['height'] / 2, steps=3); await pg.keyboard.press(' '); await settled(pg)
         mk = await moves()
@@ -728,13 +738,17 @@ async def dwell():
           let fx = r.left + 40, fy = r.top + 40;
           const ev = (ty) => pad.dispatchEvent(new PointerEvent(ty, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', clientX: fx, clientY: fy, isPrimary: true }));
           const cur = () => { const m = /translate\\(([-\\d.]+)px, ([-\\d.]+)px\\)/.exec(document.querySelector('.pa-cursor').style.transform); return { x: +m[1], y: +m[2] }; };
-          const c = [...document.querySelectorAll('.lab-table [data-pile="tableau.1"] > .pl-card')].pop().getBoundingClientRect();
-          ev('pointerdown');
-          for (let n = 0; n < 40; n++) { const p = cur(), dx = c.left + 12 - p.x, dy = c.top + 10 - p.y; if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) break; fx += dx / 4.4; fy += dy / 4.4; ev('pointermove'); }
-          await new Promise((r) => setTimeout(r, 500));
-          const n = document.querySelectorAll('.pa-dwell-pop .pa-dwell-opt').length;
-          ev('pointerup');
-          return n;
+          // The Lab deals at random: try columns until a bottom card with a move.
+          for (let col = 1; col < 8; col++) {
+            const c = [...document.querySelectorAll(`.lab-table [data-pile="tableau.${col}"] > .pl-card`)].pop().getBoundingClientRect();
+            ev('pointerdown');
+            for (let n = 0; n < 40; n++) { const p = cur(), dx = c.left + 12 - p.x, dy = c.top + 10 - p.y; if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) break; fx += dx / 4.4; fy += dy / 4.4; ev('pointermove'); }
+            await new Promise((r) => setTimeout(r, 500));
+            const n = document.querySelectorAll('.pa-dwell-pop .pa-dwell-opt').length;
+            ev('pointerup');
+            if (n) return n;
+          }
+          return 0;
         }""")
         print('dwell with the on-screen trackpad: options', got)
         assert got > 0
@@ -743,6 +757,7 @@ async def dwell():
         await pg.evaluate("localStorage.removeItem('parlor.lab.v1'); localStorage.removeItem('parlor.game.freecell')")
         await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)
         await pg.get_by_role('button', name='Menu').click(); await pg.get_by_role('button', name='Settings').click()
+        await section(pg, 'Controls')
         rows = lambda: pg.evaluate("['hoverWait','hoverKey'].map((k) => !document.getElementById('pl-set-play-' + k).closest('.pl-set-row').hidden)")
         off_rows = await rows()
         await pg.locator('[aria-labelledby="pl-set-play-hoverClick"]').get_by_role('radio', name='Rest').click()
@@ -751,12 +766,12 @@ async def dwell():
         saved = await pg.evaluate("JSON.parse(localStorage.getItem('parlor.settings.v1')).play")
         await pg.get_by_role('button', name='Done').click(); await settled(pg)
         c = await pg.locator('[data-pile="tableau.0"] > .pl-card').last.bounding_box()
-        await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_timeout(300)
+        await pg.mouse.move(c['x'] + 20, c['y'] + 12); await pg.wait_for_timeout(150)
         early = await pg.locator('.pa-dwell-pop').count()
-        await pg.wait_for_timeout(600)
+        await pg.wait_for_selector('.pa-dwell-pop', timeout=2000)
         late = await pg.locator('.pa-dwell-pop').count()
         lab_badge = await pg.evaluate("(localStorage.getItem('parlor.lab.v1') || '').includes('dwell') ? 1 : 0")
-        print('dwell from Settings: rows off', off_rows, '| rows on', on_rows, '| saved', {k: saved.get(k) for k in ('hoverClick','hoverWait','hoverKey')}, '| popup at 0.3 s / 0.9 s', early, late, '| LAB badge', lab_badge)
+        print('dwell from Settings: rows off', off_rows, '| rows on', on_rows, '| saved', {k: saved.get(k) for k in ('hoverClick','hoverWait','hoverKey')}, '| popup at 0.15 s / later', early, late, '| LAB badge', lab_badge)
         assert off_rows == [False, False] and on_rows == [True, True] and saved['hoverClick'] == 'on' and saved['hoverWait'] == 600
         assert early == 0 and late == 1 and lab_badge == 0
         print('errors', errs); assert not errs
@@ -773,6 +788,7 @@ async def sound():
         heard = lambda: pg.evaluate("import('../js/sound.js').then(x => x.heardSounds())")
         await pg.get_by_role('button', name='Menu').click()
         await pg.get_by_role('button', name='Settings').click()
+        await section(pg, 'Sound')
         vol = pg.locator('#pl-set-sound-volume').locator('xpath=ancestor::*[contains(@class,"pl-set-row")][1]')
         hidden_before = await vol.is_hidden()
         await pg.get_by_role('switch', name='Sound').click()
@@ -842,6 +858,7 @@ async def packs():
         await pg.goto(BASE+'freecell/?deal=1'); await board(pg)
         await pg.get_by_role('button', name='Menu').click()
         await pg.get_by_role('button', name='Settings').click()
+        await section(pg, 'Look')
         await pg.locator('.pa-theme', has_text='Kitchen table').click()
         await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
         look = lambda: pg.evaluate("""() => ({ deck: document.documentElement.dataset.deck,
@@ -885,6 +902,7 @@ async def packscreens():
         await pg.goto(BASE+'freecell/?deal=1'); await board(pg)
         await pg.get_by_role('button', name='Menu').click()
         await pg.get_by_role('button', name='Settings').click()
+        await section(pg, 'Look')
         async with pg.expect_file_chooser() as fc:
             await pg.locator('.pa-theme-add').click()
         await (await fc.value).set_files({'name': 'porch.parlor', 'mimeType': 'application/zip', 'buffer': data})
@@ -993,7 +1011,49 @@ async def create():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens, 'create': create}
+async def settingsnav():
+    # Settings home: questions set several rows, quick switches, every row still on a section page,
+    # Back. The game menu's quick settings; Trackpad on puts Undo · Hint · Menu in the pad (T1).
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE+'freecell/?deal=1'); await board(pg)
+        await pg.get_by_role('button', name='Menu').click()
+        quick = await pg.locator('.pa-menu-quick .pa-quick-label').all_text_contents()
+        await pg.get_by_role('button', name='All settings').click()
+        ids = await pg.evaluate("[...document.querySelectorAll('.pl-settings [id^=\"pl-set-\"]')].map(e => e.id).sort()")
+        placed = await pg.evaluate("[...document.querySelectorAll('.pl-settings .pl-set-label')].every(e => e.closest('.pa-set-page'))")
+        await pg.get_by_role('button', name='Lying down').click()
+        await pg.get_by_role('button', name='Hints + next cards').click()
+        st = lambda: pg.evaluate("import('../js/boot.js').then(b => { const s = b.getSettings(); return [s.appearance.tablePosition, s.play.hints, s.play.nextCards, s.play.autoMove]; })")
+        after_q = await st()
+        pressed = await pg.locator('.pa-pill[aria-pressed="true"]').all_text_contents()
+        # Every page, and Back.
+        pages = {}
+        for name in ['Look', 'Controls', 'Where you play', 'Help', 'Sound', 'Games', 'Your data']:
+            await section(pg, name)
+            pages[name] = await pg.locator('.pa-set-page:not([hidden]) .pl-set-row, .pa-set-page:not([hidden]) .pl-set-group').count()
+            title = await pg.locator('.pl-settings .pl-sheet-title').text_content()
+            assert title == name, title
+            await pg.get_by_role('button', name='Back to Settings').click()
+        print('settings: menu quick', quick, '| rows', len(ids), '| after questions', after_q, '| picked', pressed, '| pages', pages)
+        assert quick == ['Trackpad', 'Low table', 'Sound', 'Rank colors']
+        assert len(ids) == 28 and placed and after_q == ['low', True, True, 'safe'] and 'Lying down' in pressed and 'Hints + next cards' in pressed
+        assert all(n > 0 for n in pages.values())
+        # The quick switch: Trackpad on → the pad holds the game's buttons, the bar keeps title and stats.
+        await pg.locator('.pa-set-home .pa-quick-row', has_text='Trackpad').get_by_role('switch').click()
+        await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
+        pad = await pg.locator('.pa-trackpad .pa-pad-btn').all_text_contents()
+        bar = await pg.locator('.pl-bar-actions').is_visible()
+        await pg.locator('.pa-pad-btn', has_text='Menu').click()
+        menu = await pg.locator('.pl-sheet-title').text_content()
+        print('trackpad controller: pad buttons', pad, '| bar buttons showing', bar, '| pad Menu opens', menu)
+        assert pad == ['Undo', 'Hint', 'Menu'] and not bar and menu == 'Menu'
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens, 'create': create, 'settingsnav': settingsnav}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

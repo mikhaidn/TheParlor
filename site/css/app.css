@@ -554,3 +554,30 @@ html:has(.pa-game) { overscroll-behavior-x: none; } /* a sideways swipe on a tab
 .pa-rec-big.is-recording > span { border-radius: 12px; transform: scale(.6); }
 .pa-rec-big:disabled { opacity: .45; cursor: default; }
 .pa-make-body > * { flex-shrink: 0; }
+
+/* Trackpad as a controller (design canvas → T1): Undo · Hint · Menu as thumb buttons in the pad. */
+.pa-game.pa-pad-on .pl-bar-actions { display: none; }
+.pa-game .pa-trackpad { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 10px; }
+.pa-pad-btns { display: flex; gap: 8px; }
+.pa-pad-btn { flex: 1; min-height: 52px; border-radius: 12px; border: 1px solid var(--felt-line); background: transparent; color: var(--on-felt); font: 600 16px/20px var(--font-ui); cursor: pointer; touch-action: manipulation; }
+.pa-pad-btn:active { background: color-mix(in srgb, var(--on-felt) 12%, transparent); }
+.pa-pad-btn:disabled { opacity: .45; cursor: default; }
+.pa-pad-btn:focus-visible { outline: 2px solid var(--focus-felt); outline-offset: 2px; }
+
+/* ---------- Settings home (settings-home.js; canvas → S2 + V1 + V3) ---------- */
+.pa-set-back { flex: none; width: 44px; height: 44px; margin-right: 4px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-raised); color: var(--ink-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.pa-set-back:hover { background: var(--surface); color: var(--ink); }
+.pa-set-back:focus-visible { outline: 2px solid var(--focus-chrome); outline-offset: 2px; }
+.pa-set-back[hidden] { display: none; }
+.pl-sheet-head:has(.pa-set-back:not([hidden])) .pl-sheet-title { flex: 1; }
+.pa-set-home { display: flex; flex-direction: column; gap: var(--space-4); }
+.pa-question { display: flex; flex-direction: column; gap: var(--space-2); }
+.pa-question .pl-h3 { margin: 0; }
+.pa-quick-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 48px; border-bottom: 1px solid var(--line); }
+.pa-quick-label { font: 600 15px/20px var(--font-ui); }
+.pa-set-sections { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.pa-set-section-row { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; padding: 0 4px; cursor: pointer; font: inherit; }
+.pa-set-section-row:focus-visible { outline: 2px solid var(--focus-chrome); outline-offset: -2px; }
+.pa-set-page .pl-set-group { margin-top: var(--space-3); }
+.pa-menu-quick { display: flex; flex-direction: column; margin-bottom: var(--space-3); }
+.pa-menu-quick .pl-h3 { margin: 0 0 var(--space-1); }

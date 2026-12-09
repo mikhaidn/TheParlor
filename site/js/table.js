@@ -14,6 +14,7 @@ import { P, getSettings, setSettings, THEMES } from './boot.js';
 import { cascade } from './celebrate.js';
 import { sound } from './sound.js';
 import { addPackTile, makeYourOwn, useToast } from './pack-screens.js';
+import { organise } from './settings-home.js';
 import { statsGroup } from './stats-file.js';
 import { t, tp, dsText, localize } from './strings.js';
 import { attachTrackpad } from './trackpad.js';
@@ -86,10 +87,11 @@ function reasonText(r) { return (r && r.reasonKey ? t(r.reasonKey) : dsText(r &&
 function btn(label, onClick, variant = 'quiet') { return P.Button({ label, variant, onClick }); }
 function para(text) { const p = document.createElement('p'); p.className = 'pl-p'; p.textContent = text; return p; }
 
-export function menuSheet(title, items) {
+export function menuSheet(title, items, top = null) {
   let close;
   const list = document.createElement('div');
   list.className = 'pa-menu';
+  if (top) list.appendChild(top);
   items.filter(Boolean).forEach((it) => {
     const b = btn(it.label, () => { close(); it.onClick(); }, it.primary ? 'primary' : 'quiet');
     if (it.help) {
@@ -106,7 +108,7 @@ export function menuSheet(title, items) {
 }
 
 export function openSettings(onChange) {
-  let close;
+  let close, nav = null;
   const panel = P.SettingsPanel({
     settings: getSettings(),
     onChange: (next) => {
@@ -114,6 +116,7 @@ export function openSettings(onChange) {
       const cur = getSettings().appearance;
       setSettings({ ...next, appearance: { ...next.appearance, deck: cur.deck, table: cur.table } });
       syncHoverRows();
+      nav && nav.refresh();
       onChange && onChange();
     },
     onClose: () => close(),
@@ -129,10 +132,8 @@ export function openSettings(onChange) {
     if (vol) vol.hidden = !getSettings().sound?.on;
   }
   syncHoverRows();
-  const body = panel.querySelector('.pl-sheet-body');
-  const first = body?.querySelector('.pl-set-group');
-  if (first) first.after(themeGroup(onChange)); else body?.appendChild(themeGroup(onChange));
-  body?.appendChild(statsGroup(P));
+  // Questions, quick switches and short section pages (settings-home.js); every row is still there.
+  nav = organise(panel, { themes: () => themeGroup(onChange), extra: [statsGroup(P)] });
   addDone(panel, () => close());
   close = P.openSheet(panel);
 }
@@ -262,9 +263,20 @@ export function mountGame(host, o) {
     pad.setAttribute('aria-label', t('lab.trackpad.label'));
     pad.appendChild(Object.assign(document.createElement('span'), { textContent: t('lab.trackpad.help') }));
   }
-  function syncPad(table) {
+  // Trackpad as a controller (design canvas → T1): the game bar's buttons move into the pad as big
+  // thumb buttons, and the bar keeps the title, time and moves. The thumb never leaves the pad.
+  const padBtns = pad ? Object.assign(document.createElement('div'), { className: 'pa-pad-btns' }) : null;
+  if (pad) pad.appendChild(padBtns);
+  function syncPad(table, actions = []) {
     const on = !!pad && !!getSettings().play.trackpad;
+    host.classList.toggle('pa-pad-on', on);
     if (on) {
+      padBtns.replaceChildren(...actions.map((a) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'pa-pad-btn'; b.textContent = a.label; b.disabled = !!a.disabled;
+        b.addEventListener('click', (e) => { e.stopPropagation(); a.onClick(); });
+        return b;
+      }));
       table.appendChild(pad);
       if (!trackpad) trackpad = attachTrackpad(host, pad, () => ({ speed: tune('trackpad.speed'), tapClick: tune('trackpad.click') !== 'secondOnly' }));
     } else if (trackpad) { trackpad.destroy(); trackpad = null; }
@@ -426,7 +438,7 @@ export function mountGame(host, o) {
     markRanks(table);
     if (focusPid) host.querySelector(`[data-pile="${focusPid}"]`)?.focus({ preventScroll: true });
     markStock(table);
-    syncPad(table);
+    syncPad(table, actions);
     placeBoard();
     trackpad?.refresh();
     animateFrom(rects, anim);
@@ -797,14 +809,35 @@ export function mountGame(host, o) {
     save(); render();
   }
 
+  /** Quick settings in the game menu (design canvas → S3): the switches people flip mid-game. */
+  function quickSettings() {
+    const box = document.createElement('div');
+    box.className = 'pa-menu-quick';
+    const h = document.createElement('h3'); h.className = 'pl-h3'; h.textContent = t('settingsNav.quickMenu');
+    box.appendChild(h);
+    const s = getSettings();
+    for (const [id, on, apply] of [
+      ['trackpad', !!s.play.trackpad, (v, c) => ({ ...c, play: { ...c.play, trackpad: v } })],
+      ['low', s.appearance.tablePosition === 'low', (v, c) => ({ ...c, appearance: { ...c.appearance, tablePosition: v ? 'low' : 'top' } })],
+      ['sound', !!(s.sound && s.sound.on), (v, c) => ({ ...c, sound: { ...c.sound, on: v } })],
+      ['rankColors', !!s.appearance.rankColors, (v, c) => ({ ...c, appearance: { ...c.appearance, rankColors: v } })],
+    ]) {
+      const row = document.createElement('div'); row.className = 'pa-quick-row';
+      const lab = document.createElement('span'); lab.className = 'pa-quick-label'; lab.id = 'pa-mq-' + id; lab.textContent = t('settingsNav.quickRow.' + id);
+      row.append(lab, P.Toggle({ checked: on, labelledBy: lab.id, onChange: (v) => { setSettings(apply(v, getSettings())); render(); } }));
+      box.appendChild(row);
+    }
+    return box;
+  }
+
   function openMenu() {
     const items = o.menu ? o.menu(ctl) : [];
     const restart = o.restartInMenu && moves.length && !won ? [{ label: t('table.restartDeal'), help: t('table.restartHelp'), onClick: restartDeal }] : [];
     const lab = labState().on && !isLabPage() ? [{ label: t('lab.open'), onClick: () => { location.href = new URL('../lab/', location.href).href; } }] : [];
     menuSheet(t('table.menuTitle'), restart.concat(items, lab, [
       { label: t('common.howToPlay'), onClick: () => openRules(engine.game || 'freecell') },
-      { label: t('common.settings'), onClick: () => openSettings(() => render()) },
-    ]));
+      { label: t('settingsNav.allSettings'), help: t('settingsNav.allSettingsHelp'), onClick: () => openSettings(() => render()) },
+    ]), quickSettings());
   }
 
   // ---------- input: pointer ----------

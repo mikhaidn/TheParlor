@@ -29,7 +29,7 @@ const NODE = {
   solitaire: 'tests/solitaire.test.mjs',
   peaks: 'tests/peaks.test.mjs',
 };
-const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab', 'solitaire', 'trackpad', 'peaks', 'desk', 'dwell', 'sound', 'packs', 'packscreens', 'create']; // functions in tests/e2e.py, run in this order
+const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab', 'solitaire', 'trackpad', 'peaks', 'desk', 'dwell', 'sound', 'packs', 'packscreens', 'create', 'settingsnav']; // functions in tests/e2e.py, run in this order
 const e2e = (...names) => names.map((n) => 'e2e:' + n);
 const ALL_E2E = e2e(...E2E);
 const ALL = [...Object.keys(NODE), ...ALL_E2E];
@@ -54,6 +54,7 @@ const MAP = [
   [['site/js/trackpad.js'], ['copy', 'e2e:trackpad']],
   [['site/js/recorder.js'], ['copy', 'e2e:desk']],
   [['site/js/dwell.js'], ['copy', 'e2e:dwell']],
+  [['site/js/settings-home.js'], ['copy', 'e2e:settingsnav', 'e2e:nextcards', 'e2e:solitaire', 'e2e:dwell', 'e2e:sound', 'e2e:packs', 'e2e:packscreens']],
   [['site/js/sound.js'], ['copy', 'e2e:sound', 'e2e:packs', 'e2e:play']],
   [['site/js/packs.js', 'site/js/pack-screens.js'], ['copy', 'e2e:packs', 'e2e:packscreens', 'e2e:create', 'e2e:lab']],
   [['site/js/create-page.js', 'site/js/pixel.js', 'site/js/crop.js', 'site/js/mic.js', 'site/create/**'], ['copy', 'e2e:create']],
