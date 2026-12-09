@@ -1186,7 +1186,12 @@ export function mountGame(host, o) {
     const loc = locate(e.target);
     if (!loc) return;
     e.preventDefault();
-    if (fine() && tune('desk.secondary') === 'best') bestMove(loc, 'two-finger click');
+    if (!fine()) return;
+    // Settings → Right-click a card; a Lab value wins while Lab applies.
+    const ls = labState();
+    const how = labActive(ls) && 'desk.secondary' in ls.v ? ls.v['desk.secondary'] : (getSettings().play.rightClick || 'best');
+    if (how === 'best') bestMove(loc, 'two-finger click');
+    else if (how === 'moves' && loc.index >= 0 && !won && !isStock(loc.pid)) { selection = null; clearHint(); openPop(loc); }
   });
   // Force Click (Safari on a Force Touch trackpad): no Look Up popover; plays the card like a two-finger click.
   host.addEventListener('webkitmouseforcewillbegin', (e) => { if (tune('desk.force') === 'best') e.preventDefault(); });

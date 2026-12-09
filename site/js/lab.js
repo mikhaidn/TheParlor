@@ -40,7 +40,7 @@ export const TUNABLES = [
   { group: 'trackpad', key: 'trackpad.click', def: 'tapOrSecond', options: ['tapOrSecond', 'secondOnly'] },
   // Mac trackpad and mouse (site/js/table.js): on by default; only mouse/trackpad pointers use them.
   { group: 'desk', key: 'desk.hover', def: 'on', options: ['on', 'off'] },
-  { group: 'desk', key: 'desk.secondary', def: 'best', options: ['best', 'off'] },
+  { group: 'desk', key: 'desk.secondary', def: 'best', options: ['best', 'moves', 'off'] },
   { group: 'desk', key: 'desk.force', def: 'best', options: ['best', 'off'] },
   { group: 'desk', key: 'desk.twoFinger', def: 'undo', options: ['undo', 'drag', 'off'] },
   { group: 'desk', key: 'desk.swipe', def: 'right', options: ['right', 'left'] },
