@@ -11,7 +11,7 @@ import { getSettings, setSettings, THEMES } from './boot.js';
 import { t } from './strings.js';
 
 const SECTIONS = [
-  ['look', ['appearance.theme', 'appearance.cardSize', 'appearance.cardStyle', 'appearance.fourColor', 'appearance.rankColors', 'appearance.reduceMotion', 'appearance.winAnimation']],
+  ['look', ['appearance.theme', 'appearance.ink', 'appearance.cardSize', 'appearance.cardStyle', 'appearance.fourColor', 'appearance.rankColors', 'appearance.reduceMotion', 'appearance.winAnimation']],
   ['controls', ['play.input', 'play.trackpad', 'play.hoverClick', 'play.hoverWait', 'play.hoverKey', 'play.rightClick', 'play.leftHanded']],
   ['where', ['appearance.tablePosition', 'appearance.barPosition']],
   ['help', ['play.hints', 'play.nextCards', 'play.autoMove', 'play.confirmNewGame', 'play.showTimer', 'play.showMoves']],
@@ -166,6 +166,7 @@ export function organise(panel, { themes, extra = [] }) {
         drawHome();
       }));
     }
+    row.appendChild(chip(t('settingsNav.q.look.ink'), !!s.appearance.ink, () => { drive(panel, 'appearance.ink', !getSettings().appearance.ink); drawHome(); }));
     row.appendChild(chip(t('settingsNav.q.look.rankColors'), !!s.appearance.rankColors, () => { drive(panel, 'appearance.rankColors', !getSettings().appearance.rankColors); drawHome(); }));
     block.appendChild(row);
     return block;
@@ -173,7 +174,7 @@ export function organise(panel, { themes, extra = [] }) {
   function summary(id, s) {
     const v = (k) => valueText(panel, k);
     switch (id) {
-      case 'look': { const th = THEMES.find((x) => x.deck === s.appearance.deck && x.table === s.appearance.table); return [th ? (th.user ? th.name : t('settingsRows.theme.' + th.id)) : null, v('appearance.theme')].filter(Boolean).join(' · '); }
+      case 'look': { const th = THEMES.find((x) => x.deck === s.appearance.deck && x.table === s.appearance.table); return [s.appearance.ink ? t('settingsRows.ink') : null, th ? (th.user ? th.name : t('settingsRows.theme.' + th.id)) : null, v('appearance.theme')].filter(Boolean).join(' · '); }
       case 'controls': return [v('play.input'), s.play.trackpad ? t('settingsNav.quickRow.trackpad') : null, s.play.hoverClick !== 'off' ? t('settingsRows.hoverClick') : null].filter(Boolean).join(' · ');
       case 'where': return [v('appearance.tablePosition'), v('appearance.barPosition')].join(' · ');
       case 'help': return [s.play.hints ? t('common.hint') : null, s.play.nextCards ? t('settingsRows.nextCards') : null, t('settingsNav.autoMove', { v: v('play.autoMove') })].filter(Boolean).join(' · ');

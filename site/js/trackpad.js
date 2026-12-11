@@ -140,6 +140,12 @@ export function attachTrackpad(table, pad, opts) {
   addEventListener('pointerup', lift, true);
   addEventListener('pointercancel', lift, true);
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Some browsers (e-ink readers' especially) ignore touch-action and take a finger sliding down the
+  // pad as pull-to-refresh. Cancelling the touch itself is the older, stronger way to keep it; the
+  // pad still hears pointer events. The thumb buttons keep their own touches so they still click.
+  const hold = (e) => { if (e.cancelable && !(e.target.closest && e.target.closest('.pa-pad-btns'))) e.preventDefault(); };
+  pad.addEventListener('touchstart', hold, { passive: false });
+  pad.addEventListener('touchmove', hold, { passive: false });
   addEventListener('resize', place);
   addEventListener('scroll', place, { passive: true });
   requestAnimationFrame(place);

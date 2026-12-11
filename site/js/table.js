@@ -18,6 +18,7 @@ import { organise } from './settings-home.js';
 import { statsGroup } from './stats-file.js';
 import { t, tp, dsText, localize } from './strings.js';
 import { attachTrackpad } from './trackpad.js';
+import { reloadApp } from './pwa.js';
 import { note, setContext } from './recorder.js';
 import { addDwellTarget } from './dwell.js';
 import { encode as encodeReplay } from './replay-code.js';
@@ -822,6 +823,7 @@ export function mountGame(host, o) {
       ['low', s.appearance.tablePosition === 'low', (v, c) => ({ ...c, appearance: { ...c.appearance, tablePosition: v ? 'low' : 'top' } })],
       ['sound', !!(s.sound && s.sound.on), (v, c) => ({ ...c, sound: { ...c.sound, on: v } })],
       ['rankColors', !!s.appearance.rankColors, (v, c) => ({ ...c, appearance: { ...c.appearance, rankColors: v } })],
+      ['ink', !!s.appearance.ink, (v, c) => ({ ...c, appearance: { ...c.appearance, ink: v } })],
     ]) {
       const row = document.createElement('div'); row.className = 'pa-quick-row';
       const lab = document.createElement('span'); lab.className = 'pa-quick-label'; lab.id = 'pa-mq-' + id; lab.textContent = t('settingsNav.quickRow.' + id);
@@ -838,6 +840,7 @@ export function mountGame(host, o) {
     menuSheet(t('table.menuTitle'), restart.concat(items, lab, [
       { label: t('common.howToPlay'), onClick: () => openRules(engine.game || 'freecell') },
       { label: t('settingsNav.allSettings'), help: t('settingsNav.allSettingsHelp'), onClick: () => openSettings(() => render()) },
+      { label: t('table.reload'), help: t('table.reloadHelp'), onClick: () => { save(); reloadApp(); } },
     ]), quickSettings());
   }
 
@@ -1199,6 +1202,8 @@ export function mountGame(host, o) {
   }
 
   host.addEventListener('pointerdown', onDown);
+  // Dragging a card down mustn't refresh the page in browsers that ignore touch-action (trackpad.js).
+  host.addEventListener('touchmove', (e) => { if (e.cancelable && e.target.closest && e.target.closest('.pl-card')) e.preventDefault(); }, { passive: false });
   host.addEventListener('pointermove', onMove);
   host.addEventListener('pointerup', onUp);
   host.addEventListener('pointercancel', onCancel);

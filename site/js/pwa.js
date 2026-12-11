@@ -32,6 +32,25 @@ export function applyUpdate() {
   waiting.postMessage({ type: 'SKIP_WAITING' });
 }
 
+/**
+ * The game menu's Reload: what pull-to-refresh did, for browsers where it's blocked on the table
+ * (Black and white / e-ink). Takes a waiting new version if there is one, else plain reload.
+ */
+export async function reloadApp() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) await Promise.race([reg.update(), new Promise((r) => setTimeout(r, 2500))]);
+    const w = waiting || reg?.waiting;
+    if (w && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+      w.postMessage({ type: 'SKIP_WAITING' });
+      setTimeout(() => location.reload(), 2500); // in case the swap never reports back
+      return;
+    }
+  } catch { /* offline or no service worker: a plain reload still works */ }
+  location.reload();
+}
+
 function isIOSSafari() {
   const ua = navigator.userAgent;
   const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
