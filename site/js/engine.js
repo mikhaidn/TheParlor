@@ -93,6 +93,12 @@ export function createEngine(P, rulesId = 'parlor.rules.freecell') {
     return r.ok ? { from, index: p.length - 1, to: r.to } : null;
   }
 
+  /** Would sending this pile's top card home be safe (the auto-move rule)? Right-click only does safe ones. */
+  function safeHome(state, from) {
+    const m = toFoundation(state, from);
+    return !!m && isSafe(state, pile(state, from)[m.index]);
+  }
+
   function foundationRank(state, suit) {
     const i = FOUNDATION_SUITS.indexOf(suit);
     const p = state[foundationZone][i] || [];
@@ -187,7 +193,7 @@ export function createEngine(P, rulesId = 'parlor.rules.freecell') {
 
   return {
     rules: rs, rulesId: rs.id, name: rs.name, zones: { foundation: foundationZone, cell: cellZone, tableau: tableauZone },
-    initial, check, apply, nextAuto, legalMoves, replay, runStart, allPiles, pile,
+    initial, check, apply, nextAuto, legalMoves, replay, runStart, allPiles, pile, safeHome,
     canPickUp(state, from, index) {
       const z = zones[zoneOf(from)]; const p = pile(state, from);
       if (!z || z.pickUp === 'none' || index < 0 || index >= p.length) return false;

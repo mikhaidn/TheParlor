@@ -4,6 +4,7 @@
 // while the last cards are still falling; a tap anywhere skips to it.
 
 import { P } from './boot.js';
+import { INK_STEP_MS } from './motion.js';
 
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const FLIGHT_MS = 1500;     // one card, from its pile to gone
@@ -17,7 +18,7 @@ const OPEN_AT = 0.7;        // the win screen opens this far through the cascade
  * Resolves when it's time to open the win screen (early if the player taps).
  * Waits on animation clocks rather than timers, so test playback rates apply.
  */
-export function cascade(host, foundations) {
+export function cascade(host, foundations, { steps = false } = {}) {
   const board = host.querySelector('.pl-board');
   if (!board || !foundations.length) return Promise.resolve();
   const br = board.getBoundingClientRect();
@@ -38,7 +39,7 @@ export function cascade(host, foundations) {
       if (!src) return;
       const r = src.getBoundingClientRect();
       const real = f.cards && f.cards[k];
-      cards.push({ rank: real ? real.rank : RANKS[12 - (k % 13)], suit: real ? real.suit : f.suit, x: r.left, y: r.top, w: r.width, h: r.height, side: i < foundations.length / 2 ? -1 : 1, i });
+      cards.push({ rank: real ? real.rank : RANKS[12 - (k % 13)], suit: real ? real.suit : f.suit, x: r.left, y: r.top, w: r.width, h: r.height, side: i < foundations.length / 2 ? -1 : 1, i, k });
     });
   }
 
@@ -52,24 +53,28 @@ export function cascade(host, foundations) {
     // Out and down: steady sideways speed, gravity, one bounce at the floor.
     const reach = (0.35 + ((n * 37) % 23) / 40) * br.width * c.side;
     const drop = floor - c.y - c.h;
+    // E-ink (steps): a handful of held positions instead of a smooth arc, no fade, and the cards leave
+    // in waves (one from each pile) on a shared beat, so the screen changes all at once each time.
     const frames = [];
-    const steps = 18;
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
+    const frameCount = steps ? 6 : 18;
+    for (let s = 0; s <= frameCount; s++) {
+      const t = s / frameCount;
       // first 70%: fall to the floor; last 30%: a small hop, then rest
       let y;
       if (t <= 0.7) { const u = t / 0.7; y = drop * u * u - c.h * 0.6 * Math.sin(Math.PI * u) * (1 - u); }
       else { const u = (t - 0.7) / 0.3; y = drop - drop * 0.12 * Math.sin(Math.PI * u); }
       frames.push({
         transform: `translate(${(reach * t).toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(c.side * 18 * t).toFixed(1)}deg)`,
-        opacity: t < 0.82 ? 1 : 1 - (t - 0.82) / 0.18,
+        opacity: steps ? (s === frameCount ? 0 : 1) : t < 0.82 ? 1 : 1 - (t - 0.82) / 0.18,
         offset: t,
+        ...(steps ? { easing: 'steps(1, jump-end)' } : {}),
       });
     }
+    if (steps) return el.animate(frames, { duration: frameCount * INK_STEP_MS, delay: c.k * INK_STEP_MS * 2, easing: 'linear', fill: 'both' });
     return el.animate(frames, { duration: FLIGHT_MS, delay: n * stagger, easing: 'linear', fill: 'both' });
   });
 
-  const end = cards.length ? (cards.length - 1) * stagger + FLIGHT_MS : 0;
+  const end = !cards.length ? 0 : steps ? (Math.max(...cards.map((c) => c.k)) * 2 + 6) * INK_STEP_MS : (cards.length - 1) * stagger + FLIGHT_MS;
   // A silent marker on the same clock as the cards: when it finishes, the win screen opens.
   const marker = layer.animate([{ opacity: 1 }, { opacity: 1 }], { duration: Math.max(200, end * OPEN_AT) });
   const cleanup = Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => layer.remove());

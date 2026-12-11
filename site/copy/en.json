@@ -78,6 +78,7 @@
     "dealsLeft": { "one": "Stock: {count} deal left", "other": "Stock: {count} deals left" },
     "cardsLeft": { "one": "Stock: {count} card left", "other": "Stock: {count} cards left" },
     "noMoveForCard": "No move for that card right now.",
+    "notSafeHome": "Not sent home: it may still be needed here. Drag it home to play it.",
     "cardSize": "Card size: {size}",
     "size": { "small": "S", "medium": "M", "large": "L", "auto": "Auto" }
   },

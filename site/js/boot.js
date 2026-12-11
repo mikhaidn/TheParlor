@@ -91,6 +91,8 @@ function applyAll() {
   const ink = !!settings.appearance.ink;
   document.documentElement.toggleAttribute('data-ink', ink);
   // E-ink smears moving pictures, so E-ink mode also means Reduce motion unless that's set to Off.
+  // …but moves still show as a few held frames (motion.js inkSteps), unless Reduce motion is set On.
+  document.documentElement.toggleAttribute('data-ink-steps', ink && settings.appearance.reduceMotion === 'system');
   P.settings.apply(ink && settings.appearance.reduceMotion === 'system' ? { ...settings, appearance: { ...settings.appearance, reduceMotion: 'on' } } : settings);
   const low = settings.appearance.tablePosition === 'low';
   document.documentElement.setAttribute('data-bar', low || settings.appearance.barPosition === 'bottom' ? 'bottom' : 'top');

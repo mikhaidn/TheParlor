@@ -157,4 +157,34 @@ for (const [id, nSuits] of [['parlor.rules.spider', 1], ['parlor.rules.spider-2'
   assert.equal(count(st), 104, 'no card lost or doubled');
 }
 
+// ---------- Right-click only sends a card home when it's safe (the auto-move rule) ----------
+{
+  const fc = createEngine(P, 'parlor.rules.freecell');
+  const z = fc.zones;
+  const s = fc.initial(1);
+  for (const k of Object.keys(s)) s[k] = s[k].map(() => []);
+  // foundations in FOUNDATION_SUITS order; find each by suit
+  const f = (suit) => fc.allPiles(s).filter((p) => p.startsWith(z.foundation + '.'))[['spades', 'hearts', 'diamonds', 'clubs'].indexOf(suit)];
+  const put = (pid, ...cards) => { const [zone, i] = pid.split('.'); s[zone][+i].push(...cards); };
+  put(f('hearts'), card('A', 'hearts'), card('2', 'hearts'));
+  put(z.tableau + '.0', card('3', 'hearts'));
+  assert.equal(fc.safeHome(s, z.tableau + '.0'), false, '3♥ is unsafe while black 2s are out');
+  put(f('spades'), card('A', 'spades'), card('2', 'spades'));
+  put(f('clubs'), card('A', 'clubs'), card('2', 'clubs'));
+  assert.equal(fc.safeHome(s, z.tableau + '.0'), false, 'FreeCell also waits for the ♦ ace');
+  put(f('diamonds'), card('A', 'diamonds'));
+  assert.equal(fc.safeHome(s, z.tableau + '.0'), true, '3♥ is safe once the black 2s and ♦ ace are home');
+  assert.equal(fc.safeHome(s, z.tableau + '.1'), false, 'an empty column has nothing to send');
+
+  const k = createEngine(P, 'parlor.rules.klondike');
+  const ks = k.initial(1);
+  for (const key of Object.keys(ks)) ks[key] = ks[key].map(() => []);
+  ks.foundation[1].push(card('A', 'hearts'), card('2', 'hearts'));
+  ks.tableau[0].push(card('3', 'hearts'));
+  ks.stock[0].push(card('K', 'clubs', { faceDown: true }));
+  assert.equal(k.safeHome(ks, 'tableau.0'), false, 'Klondike: 3♥ unsafe while black 2s are out');
+  ks.stock[0] = [];
+  assert.equal(k.safeHome(ks, 'tableau.0'), true, 'Klondike: safe once everything is turned up and the stock is gone');
+}
+
 console.log('solitaire: ok');

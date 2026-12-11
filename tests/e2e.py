@@ -117,6 +117,14 @@ async def play():
 
         # ---- FreeCell deal 1: taps for most moves, drag for some, undo once, reload mid-game ----
         await pg.goto(BASE+'freecell/?deal=1'); await board(pg)
+        # A wobbly tap (a 12px drag let go back on its own pile) selects the card, like a tap.
+        last = pg.locator('[data-pile="tableau.0"] .pl-card').last
+        bb = await last.bounding_box(); x, y = bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2
+        await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + 8, y + 9, steps=3); await pg.mouse.up()
+        wobble = await pg.locator('.pl-card.is-selected').count()
+        await last.click()
+        print('wobbly tap selects', wobble == 1, '| tap again clears', await pg.locator('.pl-card.is-selected').count() == 0)
+        assert wobble == 1 and await pg.locator('.pl-card.is-selected').count() == 0
         sol = await get_solution(pg, 1)
         print('deal 1 user moves', len(sol))
         for i, m in enumerate(sol):
@@ -1077,11 +1085,11 @@ async def settingsnav():
         assert quick == ['Trackpad', 'Low table', 'Sound', 'Rank colors', 'E-ink mode']
         # E-ink mode: the Look chip turns it on → white felt, motion reduced; off again.
         await pg.locator('.pa-set-home .pa-pill', has_text='E-ink mode').click()
-        ink = await pg.evaluate("[document.documentElement.hasAttribute('data-ink'), getComputedStyle(document.documentElement).getPropertyValue('--felt').trim(), document.documentElement.classList.contains('pl-reduce-motion')]")
+        ink = await pg.evaluate("[document.documentElement.hasAttribute('data-ink'), getComputedStyle(document.documentElement).getPropertyValue('--felt').trim(), document.documentElement.classList.contains('pl-reduce-motion'), document.documentElement.hasAttribute('data-ink-steps')]")
         await pg.locator('.pa-set-home .pa-pill', has_text='E-ink mode').click()
         ink_off = await pg.evaluate("document.documentElement.hasAttribute('data-ink')")
         print('settings: e-ink mode', ink, 'off again', not ink_off)
-        assert ink == [True, '#ffffff', True] and not ink_off
+        assert ink == [True, '#ffffff', True, True] and not ink_off
         assert len(ids) == 30 and placed and after_q == ['low', True, True, 'safe'] and 'Lying down' in pressed and 'Hints + next cards' in pressed
         assert all(n > 0 for n in pages.values())
         # The quick switch: Trackpad on → the pad holds the game's buttons, the bar keeps title and stats.
