@@ -4,7 +4,9 @@
 
 import { boot, P, getSettings, setSettings } from './boot.js';
 import { mountGame, toast } from './table.js';
-import { randomDeal } from './engine.js';
+import { randomDeal, FOUNDATION_SUITS } from './engine.js';
+import { cascade } from './celebrate.js';
+import { inkSteps } from './motion.js';
 import { copyText } from './share.js';
 import { t, tp } from './strings.js';
 import { TUNABLES, GROUPS, TOKENS, FONTS, labState, setLab, resetLab, applyLab, exportLab, importLab, overrideCount, contrast, tunable, tune } from './lab.js';
@@ -138,10 +140,20 @@ function knobRow(k) {
 }
 
 function motionPanel() {
-  return GROUPS.map((g) => h('section', { class: 'lab-group' },
+  return [h('section', { class: 'lab-group' },
+    h('h3', {}, t('lab.group.win')),
+    h('p', { class: 'lab-note' }, t('lab.groupNote.win')),
+    knobRow(tunable('win.style')),
+    h('button', { type: 'button', class: 'pl-btn pl-btn-primary', id: 'lab-play-win', onclick: playWin }, t('lab.playWin'))),
+  ...GROUPS.map((g) => h('section', { class: 'lab-group' },
     h('h3', {}, t('lab.group.' + g)),
     ['lift', 'drop', 'auto'].includes(g) ? h('p', { class: 'lab-note' }, t('lab.groupNote.' + g)) : null,
-    TUNABLES.filter((k) => k.group === g).map(knobRow)));
+    TUNABLES.filter((k) => k.group === g).map(knobRow)))];
+}
+/** Lab → Win: play the chosen win over the sandbox table, as if every foundation were full. */
+function playWin() {
+  const piles = FOUNDATION_SUITS.map((suit, i) => ({ pid: `foundation.${i}`, suit, count: 13 }));
+  cascade(tableHost, piles, { steps: inkSteps(), style: tune('win.style') }).catch(() => {});
 }
 
 // ---------- theme ----------

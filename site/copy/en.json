@@ -660,6 +660,7 @@
   },
 
   "lab": {
+    "playWin": "Play the win",
     "_note": "Parlor Lab, the admin tunables page (site/lab/, site/js/lab.js). Knob keys use _ where the code uses a dot (drag_threshold = drag.threshold).",
     "packs": {
       "title": "Packs",
@@ -708,9 +709,11 @@
       "trackpad": "Trackpad mode",
       "desk": "Trackpad & mouse",
       "recorder": "Input recorder",
-      "dwell": "Hover to click"
+      "dwell": "Hover to click",
+      "win": "Win"
     },
     "groupNote": {
+      "win": "Try each win on the table here with Play the win. With Apply to my games on, your real wins use it too. In E-ink mode it plays in held frames.",
       "lift": "Tilt = resting tilt + sideways speed × momentum, capped at max. It springs back as you slow down.",
       "drop": "A dragged card springs into place, overshooting before it settles.",
       "auto": "One after another and smooth, never springy.",
@@ -721,6 +724,7 @@
     },
     "knob": {
       "drag_threshold": "Drag threshold",
+      "win_style": "Win animation",
       "tap_doubleMs": "Double-tap window",
       "lift_momentum": "Tilt from momentum",
       "lift_maxTilt": "Max tilt",
@@ -750,6 +754,13 @@
       "dwell_key": "Click key"
     },
     "option": {
+      "cascade": "Cascade",
+      "trail": "Ink trail",
+      "grid": "Share grid",
+      "shuffle": "Shuffle back",
+      "court": "Royal procession",
+      "flip": "Flip wave",
+      "seal": "Seal",
       "smooth": "Smooth",
       "ease-out": "Ease out",
       "linear": "Linear",
@@ -1096,5 +1107,9 @@
     "autoMove": "auto-move {v}",
     "gamesSummary": "FreeCell {cells} cells · Klondike draw {draw} · Spider {suits}",
     "dataSummary": "Settings file · stats file"
+  },
+  "win": {
+    "sealWord": "Solved",
+    "sealRing": "The Parlor"
   }
 }
