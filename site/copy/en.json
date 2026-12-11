@@ -270,8 +270,8 @@
     "spiderGroup": "Spider",
     "spiderSuits": "Suits",
     "spiderSuitsHelp": "One suit is the gentlest. Starts with your next game.",
-    "ink": "Black and white",
-    "inkHelp": "For e-ink screens: a white table, black lines, hollow hearts and diamonds, and no glows or motion.",
+    "ink": "E-ink mode",
+    "inkHelp": "For e-ink screens: high-contrast black and white, hollow hearts and diamonds, no glows or motion, and the table holds still so a swipe never refreshes the page.",
     "rankColors": "Rank colors",
     "rankColorsHelp": "Every card gets a tint by rank, ace to king, so you can read the table at a glance.",
     "winAnimation": "Win cascade",
@@ -1055,7 +1055,7 @@
       "low": "Low table",
       "sound": "Sound",
       "rankColors": "Rank colors",
-      "ink": "Black and white"
+      "ink": "E-ink mode"
     },
     "allSettings": "All settings",
     "allSettingsHelp": "Look, controls, help, sound, games and your data",
@@ -1074,7 +1074,7 @@
       },
       "look": {
         "title": "How should it look?",
-        "ink": "Black and white",
+        "ink": "E-ink mode",
         "rankColors": "Rank colors"
       },
       "help": {

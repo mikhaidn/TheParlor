@@ -34,7 +34,7 @@ export function applyUpdate() {
 
 /**
  * The game menu's Reload: what pull-to-refresh did, for browsers where it's blocked on the table
- * (Black and white / e-ink). Takes a waiting new version if there is one, else plain reload.
+ * (E-ink mode). Takes a waiting new version if there is one, else plain reload.
  */
 export async function reloadApp() {
   try {
