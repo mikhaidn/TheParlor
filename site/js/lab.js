@@ -23,7 +23,6 @@ const EASES = { smooth: 'cubic-bezier(0.45, 0, 0.25, 1)', 'ease-out': 'ease-out'
 export const TUNABLES = [
   { group: 'input', key: 'drag.threshold', def: 6, min: 0, max: 24, step: 1, unit: 'px' },
   { group: 'input', key: 'tap.doubleMs', def: 400, min: 150, max: 700, step: 10, unit: 'ms' },
-  { group: 'input', key: 'drop.rule', def: 'overlap', options: ['overlap', 'pointer'] },
   { group: 'lift', key: 'lift.momentum', def: DEFAULT_MOTION.liftMomentum, min: 0, max: 24, step: 0.5, unit: 'deg' },
   { group: 'lift', key: 'lift.maxTilt', def: DEFAULT_MOTION.maxTilt, min: 0, max: 20, step: 1, unit: 'deg' },
   { group: 'drop', key: 'drop.ms', def: DEFAULT_MOTION.dropMs, min: 0, max: 600, step: 10, unit: 'ms' },

@@ -371,12 +371,12 @@ async def lab():
         tabs = await pg.locator('.lab-tab').all_text_contents()
         await pg.get_by_role('tab', name='Drag & motion').click()
         await pg.locator('#knob-drop_overshoot').fill('8')
-        await pg.get_by_role('radio', name='Under finger').click()
+        await pg.get_by_role('radio', name='Linear').click()
         motion = await pg.evaluate("import('../js/motion.js').then(x => x.MOTION.dropOvershoot)")
         exp = json.loads(await pg.locator('#lab-export').input_value())
         print('lab tabs', tabs, '| overshoot', motion, '| export', exp)
         assert tabs == ['Controls', 'Drag & motion', 'Theme & type', 'Flags'] and motion == 8
-        assert exp == {'app': 'parlor', 'lab': 1, 'overrides': {'drop.overshoot': 8, 'drop.rule': 'pointer'}}
+        assert exp == {'app': 'parlor', 'lab': 1, 'overrides': {'drop.overshoot': 8, 'auto.easing': 'linear'}}
         await pg.get_by_role('tab', name='Theme & type').click()
         await pg.get_by_label('felt colour', exact=True).fill('#2d6e8a')
         felt = await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--felt').trim()")

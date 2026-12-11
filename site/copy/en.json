@@ -721,7 +721,6 @@
     "knob": {
       "drag_threshold": "Drag threshold",
       "tap_doubleMs": "Double-tap window",
-      "drop_rule": "Drop target",
       "lift_momentum": "Tilt from momentum",
       "lift_maxTilt": "Max tilt",
       "drop_ms": "Glide to pile",
@@ -750,8 +749,6 @@
       "dwell_key": "Click key"
     },
     "option": {
-      "overlap": "Most overlap",
-      "pointer": "Under finger",
       "smooth": "Smooth",
       "ease-out": "Ease out",
       "linear": "Linear",
