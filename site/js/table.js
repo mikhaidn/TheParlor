@@ -1200,6 +1200,8 @@ export function mountGame(host, o) {
   }
 
   host.addEventListener('pointerdown', onDown);
+  // Dragging a card down mustn't refresh the page in browsers that ignore touch-action (trackpad.js).
+  host.addEventListener('touchmove', (e) => { if (e.cancelable && e.target.closest && e.target.closest('.pl-card')) e.preventDefault(); }, { passive: false });
   host.addEventListener('pointermove', onMove);
   host.addEventListener('pointerup', onUp);
   host.addEventListener('pointercancel', onCancel);
