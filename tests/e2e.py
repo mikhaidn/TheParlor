@@ -117,6 +117,14 @@ async def play():
 
         # ---- FreeCell deal 1: taps for most moves, drag for some, undo once, reload mid-game ----
         await pg.goto(BASE+'freecell/?deal=1'); await board(pg)
+        # A wobbly tap (a 12px drag let go back on its own pile) selects the card, like a tap.
+        last = pg.locator('[data-pile="tableau.0"] .pl-card').last
+        bb = await last.bounding_box(); x, y = bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2
+        await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + 8, y + 9, steps=3); await pg.mouse.up()
+        wobble = await pg.locator('.pl-card.is-selected').count()
+        await last.click()
+        print('wobbly tap selects', wobble == 1, '| tap again clears', await pg.locator('.pl-card.is-selected').count() == 0)
+        assert wobble == 1 and await pg.locator('.pl-card.is-selected').count() == 0
         sol = await get_solution(pg, 1)
         print('deal 1 user moves', len(sol))
         for i, m in enumerate(sol):

@@ -1123,11 +1123,11 @@ export function mountGame(host, o) {
 
   // A dragged card lands on the pile under the finger (or the trackpad cursor), never on whatever the
   // card itself happens to overlap. Anywhere below a column's last card still counts as that column.
+  // Its own pile counts too: endDrag() takes that as a tap.
   function dropTarget() {
     const x = press.x + press.drag.dx, y = press.y + press.drag.dy;
     let below = null, belowTop = -Infinity;
     for (const el of host.querySelectorAll('.pl-board > [data-pile]')) {
-      if (el.dataset.pile === press.loc.pid) continue;
       const r = el.getBoundingClientRect();
       if (x < r.left || x > r.right) continue;
       if (y >= r.top && y <= r.bottom) return el.dataset.pile;
@@ -1143,6 +1143,13 @@ export function mountGame(host, o) {
     // (a tilted card's bounding box is wider and can overlap the next pile). The glide rotates it out.
     const tilt = d.tilt; d.tilt = 0; placeGhost(d);
     const to = dropTarget();
+    if (to === press.loc.pid) {
+      // Let go back on its own pile: a tap that wobbled (a stylus, a shaky finger), so select it.
+      d.ghost.remove();
+      render();
+      tapped(press);
+      return;
+    }
     const rects = snapshotRects();
     const dragged = new Set();
     d.ghost.querySelectorAll('.pl-card[data-cid]').forEach((el) => { const l = el.dataset.cid; dragged.add(l); rects.set(l, el.getBoundingClientRect()); });
@@ -1161,20 +1168,23 @@ export function mountGame(host, o) {
     render(rects, anim); // springs back to where it came from
   }
 
+  const PEN_DRAG_MIN = 14; // px
   function onDown(e) {
     if (e.button > 0 || won || press) return;
     const loc = locate(e.target);
     if (!loc) return;
     focusPid = null;
     const input = getSettings().play.input;
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, loc, drag: null,
+    press = { id: e.pointerId, type: e.pointerType, x: e.clientX, y: e.clientY, loc, drag: null,
       canDrag: input !== 'tap' && loc.index >= 0 && engine.canPickUp(state, loc.pid, loc.index) };
     try { host.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   }
   function onMove(e) {
     if (!press || e.pointerId !== press.id) return;
     if (!press.drag) {
-      if (!press.canDrag || Math.hypot(e.clientX - press.x, e.clientY - press.y) < tune('drag.threshold')) return;
+      // A stylus wobbles more than a finger on a tap, so it needs a longer move to start a drag.
+      const need = press.type === 'pen' ? Math.max(PEN_DRAG_MIN, tune('drag.threshold')) : tune('drag.threshold');
+      if (!press.canDrag || Math.hypot(e.clientX - press.x, e.clientY - press.y) < need) return;
       if (!startDrag(e)) { press.canDrag = false; return; }
     }
     e.preventDefault();
@@ -1185,11 +1195,15 @@ export function mountGame(host, o) {
     const p = press;
     try {
       if (p.drag) endDrag();
-      else if (isStock(p.loc.pid)) useStock();
-      else if (getSettings().play.input !== 'drag' || p.loc.index < 0 || selection) tap(p.loc);
-      else if (performance.now() - lastTap.t < tune('tap.doubleMs') && lastTap.pid === p.loc.pid) { sendHome(p.loc.pid); lastTap = { t: 0, pid: null }; }
-      else lastTap = { t: performance.now(), pid: p.loc.pid };
+      else tapped(p);
     } finally { press = null; }
+  }
+  /** A press that ended where it started (or a drag let go back on its own pile). */
+  function tapped(p) {
+    if (isStock(p.loc.pid)) useStock();
+    else if (getSettings().play.input !== 'drag' || p.loc.index < 0 || selection) tap(p.loc);
+    else if (performance.now() - lastTap.t < tune('tap.doubleMs') && lastTap.pid === p.loc.pid) { sendHome(p.loc.pid); lastTap = { t: 0, pid: null }; }
+    else lastTap = { t: performance.now(), pid: p.loc.pid };
   }
   function onCancel(e) {
     if (!press || e.pointerId !== press.id) return;
