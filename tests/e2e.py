@@ -1074,13 +1074,13 @@ async def settingsnav():
             assert title == name, title
             await pg.get_by_role('button', name='Back to Settings').click()
         print('settings: menu quick', quick, '| rows', len(ids), '| after questions', after_q, '| picked', pressed, '| pages', pages)
-        assert quick == ['Trackpad', 'Low table', 'Sound', 'Rank colors', 'Black and white']
-        # Black and white (e-ink): the Look chip turns it on → white felt, motion reduced; off again.
-        await pg.locator('.pa-set-home .pa-pill', has_text='Black and white').click()
+        assert quick == ['Trackpad', 'Low table', 'Sound', 'Rank colors', 'E-ink mode']
+        # E-ink mode: the Look chip turns it on → white felt, motion reduced; off again.
+        await pg.locator('.pa-set-home .pa-pill', has_text='E-ink mode').click()
         ink = await pg.evaluate("[document.documentElement.hasAttribute('data-ink'), getComputedStyle(document.documentElement).getPropertyValue('--felt').trim(), document.documentElement.classList.contains('pl-reduce-motion')]")
-        await pg.locator('.pa-set-home .pa-pill', has_text='Black and white').click()
+        await pg.locator('.pa-set-home .pa-pill', has_text='E-ink mode').click()
         ink_off = await pg.evaluate("document.documentElement.hasAttribute('data-ink')")
-        print('settings: black and white', ink, 'off again', not ink_off)
+        print('settings: e-ink mode', ink, 'off again', not ink_off)
         assert ink == [True, '#ffffff', True] and not ink_off
         assert len(ids) == 30 and placed and after_q == ['low', True, True, 'safe'] and 'Lying down' in pressed and 'Hints + next cards' in pressed
         assert all(n > 0 for n in pages.values())

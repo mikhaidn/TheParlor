@@ -597,7 +597,7 @@ html:has(.pa-game) { overscroll-behavior: none; } /* a sideways swipe on a table
 .pa-menu-quick { display: flex; flex-direction: column; margin-bottom: var(--space-3); }
 .pa-menu-quick .pl-h3 { margin: 0 0 var(--space-1); }
 
-/* ---- Black and white (Settings → Look; html[data-ink], set in boot.js) ----
+/* ---- E-ink mode (Settings → Look; html[data-ink], set in boot.js) ----
    For e-ink screens: a white table, black lines, hollow hearts and diamonds, solid black card backs,
    and rings and dashes instead of glows. It sits over every theme pack (and Day/Night), and boot.js
    turns Reduce motion on with it unless that's set to Off. */

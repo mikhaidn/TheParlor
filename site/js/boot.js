@@ -17,7 +17,7 @@ const NEXT_CARDS = { key: 'nextCards', label: 'nextCards', type: 'toggle', def: 
 // Game bar at the top or the bottom of the table (like a phone browser's address bar).
 const BAR_POSITION = { key: 'barPosition', label: 'barPosition', type: 'choice', options: [['top', 'top'], ['bottom', 'bottom']], def: 'top' };
 const RANK_COLORS = { key: 'rankColors', label: 'rankColors', type: 'toggle', def: false };
-// Black and white, for e-ink screens: white table, black lines, hollow red suits, no glows or motion
+// E-ink mode, for e-ink screens: white table, black lines, hollow red suits, no glows or motion
 // (app.css → html[data-ink]). It sits over any theme pack and Day/Night, so turning it off restores them.
 const INK = { key: 'ink', label: 'ink', type: 'toggle', def: false };
 const WIN_ANIMATION = { key: 'winAnimation', label: 'winAnimation', type: 'toggle', def: true };
@@ -90,7 +90,7 @@ export function setSettings(next) {
 function applyAll() {
   const ink = !!settings.appearance.ink;
   document.documentElement.toggleAttribute('data-ink', ink);
-  // E-ink smears moving pictures, so Black and white also means Reduce motion unless that's set to Off.
+  // E-ink smears moving pictures, so E-ink mode also means Reduce motion unless that's set to Off.
   P.settings.apply(ink && settings.appearance.reduceMotion === 'system' ? { ...settings, appearance: { ...settings.appearance, reduceMotion: 'on' } } : settings);
   const low = settings.appearance.tablePosition === 'low';
   document.documentElement.setAttribute('data-bar', low || settings.appearance.barPosition === 'bottom' ? 'bottom' : 'top');
@@ -101,7 +101,7 @@ function applyAll() {
   requestAnimationFrame(keepOffTop);
 }
 
-// Black and white is for e-ink readers, and some of their browsers run pull-to-refresh themselves, which
+// E-ink mode is for e-ink readers, and some of their browsers run pull-to-refresh themselves, which
 // no touch cancelling reaches (trackpad.js, table.js). They only offer it with the page at the very top,
 // so on a game page keep it 1px down (app.css makes the game 1px taller than the screen).
 function keepOffTop() {
