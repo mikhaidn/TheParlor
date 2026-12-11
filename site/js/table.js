@@ -822,6 +822,7 @@ export function mountGame(host, o) {
       ['low', s.appearance.tablePosition === 'low', (v, c) => ({ ...c, appearance: { ...c.appearance, tablePosition: v ? 'low' : 'top' } })],
       ['sound', !!(s.sound && s.sound.on), (v, c) => ({ ...c, sound: { ...c.sound, on: v } })],
       ['rankColors', !!s.appearance.rankColors, (v, c) => ({ ...c, appearance: { ...c.appearance, rankColors: v } })],
+      ['ink', !!s.appearance.ink, (v, c) => ({ ...c, appearance: { ...c.appearance, ink: v } })],
     ]) {
       const row = document.createElement('div'); row.className = 'pa-quick-row';
       const lab = document.createElement('span'); lab.className = 'pa-quick-label'; lab.id = 'pa-mq-' + id; lab.textContent = t('settingsNav.quickRow.' + id);

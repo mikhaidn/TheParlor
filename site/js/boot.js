@@ -17,6 +17,9 @@ const NEXT_CARDS = { key: 'nextCards', label: 'nextCards', type: 'toggle', def: 
 // Game bar at the top or the bottom of the table (like a phone browser's address bar).
 const BAR_POSITION = { key: 'barPosition', label: 'barPosition', type: 'choice', options: [['top', 'top'], ['bottom', 'bottom']], def: 'top' };
 const RANK_COLORS = { key: 'rankColors', label: 'rankColors', type: 'toggle', def: false };
+// Black and white, for e-ink screens: white table, black lines, hollow red suits, no glows or motion
+// (app.css → html[data-ink]). It sits over any theme pack and Day/Night, so turning it off restores them.
+const INK = { key: 'ink', label: 'ink', type: 'toggle', def: false };
 const WIN_ANIMATION = { key: 'winAnimation', label: 'winAnimation', type: 'toggle', def: true };
 // Low: the cards start mid-screen and the bar sits at the bottom (lying down, one-handed).
 const TABLE_POSITION = { key: 'tablePosition', label: 'tablePosition', type: 'choice', options: [['top', 'top'], ['low', 'low']], def: 'top' };
@@ -28,7 +31,7 @@ const HOVER_WAIT = { key: 'hoverWait', label: 'hoverWait', type: 'choice', optio
 const HOVER_KEY = { key: 'hoverKey', label: 'hoverKey', type: 'choice', options: [['space', 'space'], ['enter', 'enter'], ['f', 'f'], ['none', 'none']], def: 'space' };
 // Right-click (or two-finger click) on a card: play its best move, show its moves (the hover popup), or nothing.
 const RIGHT_CLICK = { key: 'rightClick', label: 'rightClick', type: 'choice', options: [['best', 'best'], ['moves', 'moves'], ['off', 'off']], def: 'best' };
-const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['play', TRACKPAD, 'input'], ['play', HOVER_CLICK, 'trackpad'], ['play', HOVER_WAIT, 'hoverClick'], ['play', HOVER_KEY, 'hoverWait'], ['play', RIGHT_CLICK, 'hoverKey'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
+const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['play', TRACKPAD, 'input'], ['play', HOVER_CLICK, 'trackpad'], ['play', HOVER_WAIT, 'hoverClick'], ['play', HOVER_KEY, 'hoverWait'], ['play', RIGHT_CLICK, 'hoverKey'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', INK, 'theme'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
 for (const [group, row, after] of ADDED_ROWS) {
   const g = P.settings.schema.find((x) => x.id === group);
   if (g && !g.rows.some((r) => r.key === row.key)) {
@@ -85,7 +88,10 @@ export function setSettings(next) {
 
 // The design system applies its own settings; the app's extra appearance rows are applied here.
 function applyAll() {
-  P.settings.apply(settings);
+  const ink = !!settings.appearance.ink;
+  document.documentElement.toggleAttribute('data-ink', ink);
+  // E-ink smears moving pictures, so Black and white also means Reduce motion unless that's set to Off.
+  P.settings.apply(ink && settings.appearance.reduceMotion === 'system' ? { ...settings, appearance: { ...settings.appearance, reduceMotion: 'on' } } : settings);
   const low = settings.appearance.tablePosition === 'low';
   document.documentElement.setAttribute('data-bar', low || settings.appearance.barPosition === 'bottom' ? 'bottom' : 'top');
   document.documentElement.setAttribute('data-table-pos', low ? 'low' : 'top');
@@ -126,7 +132,7 @@ export async function boot(root) {
     row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help');
     row.options = row.options.map(([v]) => [v, t(`settingsRows.${row.key}_${v}`)]);
   }
-  for (const row of [RANK_COLORS, WIN_ANIMATION, TRACKPAD]) { row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help'); }
+  for (const row of [INK, RANK_COLORS, WIN_ANIMATION, TRACKPAD]) { row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help'); }
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => P.settings.apply(settings));
 
   await Promise.all(PACKS.map(async (f) => {
