@@ -18,6 +18,7 @@ import { organise } from './settings-home.js';
 import { statsGroup } from './stats-file.js';
 import { t, tp, dsText, localize } from './strings.js';
 import { attachTrackpad } from './trackpad.js';
+import { reloadApp } from './pwa.js';
 import { note, setContext } from './recorder.js';
 import { addDwellTarget } from './dwell.js';
 import { encode as encodeReplay } from './replay-code.js';
@@ -839,6 +840,7 @@ export function mountGame(host, o) {
     menuSheet(t('table.menuTitle'), restart.concat(items, lab, [
       { label: t('common.howToPlay'), onClick: () => openRules(engine.game || 'freecell') },
       { label: t('settingsNav.allSettings'), help: t('settingsNav.allSettingsHelp'), onClick: () => openSettings(() => render()) },
+      { label: t('table.reload'), help: t('table.reloadHelp'), onClick: () => { save(); reloadApp(); } },
     ]), quickSettings());
   }
 

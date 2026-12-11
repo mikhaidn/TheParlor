@@ -64,6 +64,8 @@
     "restartDeal": "Restart deal",
     "restartShort": "Restart",
     "restartHelp": "Back to the first layout. Streak and clock carry on.",
+    "reload": "Reload",
+    "reloadHelp": "Refreshes the page and picks up any new version. Your game is kept.",
     "restarted": "Deal restarted. The clock keeps running.",
     "restartUndo": "Undo",
     "pile": {

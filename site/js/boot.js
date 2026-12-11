@@ -98,7 +98,16 @@ function applyAll() {
   document.documentElement.toggleAttribute('data-rank-colors', !!settings.appearance.rankColors);
   configureSound(settings.sound);
   applyPackSounds(settings);
+  requestAnimationFrame(keepOffTop);
 }
+
+// Black and white is for e-ink readers, and some of their browsers run pull-to-refresh themselves, which
+// no touch cancelling reaches (trackpad.js, table.js). They only offer it with the page at the very top,
+// so on a game page keep it 1px down (app.css makes the game 1px taller than the screen).
+function keepOffTop() {
+  if (scrollY < 1 && document.documentElement.hasAttribute('data-ink') && document.querySelector('.pa-game')) scrollTo(0, 1);
+}
+for (const type of ['scroll', 'resize', 'touchstart']) addEventListener(type, keepOffTop, { passive: true, capture: true });
 
 // Packs added on this device (site/js/packs.js) join the theme picker after the built-in ones.
 function syncUserThemes() {
