@@ -29,3 +29,14 @@ export function springEase(pct) {
 }
 
 export const reduceMotion = () => document.documentElement.classList.contains('pl-reduce-motion');
+
+/**
+ * E-ink mode (unless Reduce motion is set On): no gliding, which smears on e-ink, but moves still show
+ * as a few held frames, every card changing on the same beat so the screen refreshes cleanly.
+ * INK_STEPS frames of INK_STEP_MS each, the last one being where the card lands.
+ */
+export const inkSteps = () => document.documentElement.hasAttribute('data-ink-steps');
+export const INK_STEPS = 3;
+export const INK_STEP_MS = 140;
+export const INK_MS = INK_STEPS * INK_STEP_MS;
+export const inkEase = `steps(${INK_STEPS}, jump-start)`;

@@ -192,6 +192,14 @@ export function createSolitaire(P, rulesId) {
     const r = check(state, from, p.length - 1, 'foundation.0');
     return r.ok ? { from, index: p.length - 1, to: r.to } : null;
   }
+  /** Would sending this pile's top card home be safe (the auto-move rule)? Right-click only does safe ones. */
+  function safeHome(state, from) {
+    if (game === 'spider') return true; // its runs go home by themselves
+    const m = toFoundation(state, from);
+    if (!m) return false;
+    const done = !state.stock[0].length && !state.waste[0].length && state.tableau.every((p) => p.every((c) => !c.faceDown));
+    return done || isSafe(state, pileOf(state, from)[m.index]);
+  }
   /** Spider: a king-to-ace run of one suit at the bottom of a column. */
   function fullRun(p) {
     if (p.length < 13) return -1;
@@ -285,7 +293,7 @@ export function createSolitaire(P, rulesId) {
   return {
     rules: rs, rulesId, name: rs.name, game, draw: opt.draw, suits: opt.suits, noReplay: true,
     zones: { foundation: 'foundation', cell: 'cell', tableau: 'tableau', stock: 'stock', waste: game === 'klondike' ? 'waste' : null },
-    initial, check, apply, nextAuto, legalMoves, replay, runStart, stockMove,
+    initial, check, apply, nextAuto, legalMoves, replay, runStart, stockMove, safeHome,
     allPiles: (s) => Object.keys(zones).flatMap((k) => (s[k] || []).map((_, i) => `${k}.${i}`)),
     pile: pileOf,
     canPickUp(state, from, index) {

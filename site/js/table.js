@@ -22,7 +22,7 @@ import { reloadApp } from './pwa.js';
 import { note, setContext } from './recorder.js';
 import { addDwellTarget } from './dwell.js';
 import { encode as encodeReplay } from './replay-code.js';
-import { MOTION, springEase, reduceMotion } from './motion.js';
+import { MOTION, springEase, reduceMotion, inkSteps, INK_MS, inkEase } from './motion.js';
 import { tune, labActive, labState, isLabPage } from './lab.js';
 
 // Drag threshold and double-tap window are Parlor Lab tunables (site/js/lab.js).
@@ -361,7 +361,8 @@ export function mountGame(host, o) {
    *         autos: auto-moves made after this move, in order, kind: 'undo' }
    */
   function animateFrom(rects, anim = {}) {
-    if (!rects || reduceMotion()) return;
+    const ink = inkSteps();
+    if (!rects || (reduceMotion() && !ink)) return;
     const fz = engine.zones.foundation;
     // Cards going home by themselves: the last arrival on each foundation is the one you see.
     // Only a foundation's top card is drawn, so stagger by those, in the order they arrived.
@@ -371,7 +372,7 @@ export function mountGame(host, o) {
     const autoCount = homeOrder.size;
     const stagger = autoCount > 1 ? Math.min(MOTION.autoStagger, MOTION.autoCascadeMax / (autoCount - 1)) : 0;
     const lead = anim.dragged ? MOTION.dropMs * 0.5 : MOTION.tapMs * 0.5;
-    const flown = anim.autoCards && anim.autoCards.length && anim.autoCards.every((c) => c.single) && flyHome(rects, anim, lead);
+    const flown = !ink && anim.autoCards && anim.autoCards.length && anim.autoCards.every((c) => c.single) && flyHome(rects, anim, lead);
     host.querySelectorAll('.pl-board .pl-card[data-cid]').forEach((el) => {
       const label = el.dataset.cid;
       const before = rects.get(label) || (anim.srcPile ? rects.get('pile:' + anim.srcPile) : null);
@@ -381,7 +382,10 @@ export function mountGame(host, o) {
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
       const pile = el.closest('[data-pile]')?.dataset.pile || '';
       let from = `translate(${dx}px, ${dy}px)`, timing;
-      if (anim.dragged && anim.dragged.has(label)) {
+      if (ink) {
+        // E-ink: every moved card, cards going home included, jumps along on the same few beats.
+        timing = { duration: INK_MS, easing: inkEase };
+      } else if (anim.dragged && anim.dragged.has(label)) {
         from += ` rotate(${(MOTION.restTilt + (anim.tilt || 0)).toFixed(2)}deg)`;
         timing = { duration: MOTION.dropMs, easing: springEase(MOTION.dropOvershoot) };
       } else if (pile.startsWith(fz) && flown) {
@@ -573,6 +577,7 @@ export function mountGame(host, o) {
   function homeTime(anim) {
     const n = (anim.autoCards || []).length;
     if (!n) return 0;
+    if (inkSteps()) return INK_MS;
     const stagger = n > 1 ? Math.min(MOTION.autoStagger, MOTION.autoCascadeMax / (n - 1)) : 0;
     return (anim.dragged ? MOTION.dropMs : MOTION.tapMs) * 0.5 + stagger * (n - 1) + MOTION.autoMs;
   }
@@ -791,14 +796,14 @@ export function mountGame(host, o) {
     setTimeout(async () => {
       sound('win');
       // The win cascade (site/js/celebrate.js), then the win screen.
-      if (rects && !reduceMotion() && getSettings().appearance.winAnimation !== false) {
+      if (rects && (!reduceMotion() || inkSteps()) && getSettings().appearance.winAnimation !== false) {
         const fz = engine.zones.foundation;
         const piles = state[fz].map((p, i) => ({ pid: `${fz}.${i}`, suit: engine.foundationFace ? engine.foundationFace(p).suit : p[p.length - 1]?.suit, count: p.length,
           cards: engine.game === 'spider' ? p.slice() : p.slice().reverse() })).filter((f) => f.count);
-        try { await cascade(host, piles); } catch { /* the win screen still opens */ }
+        try { await cascade(host, piles, { steps: inkSteps() }); } catch { /* the win screen still opens */ }
       }
       o.onWin && o.onWin(result);
-    }, rects ? Math.max(450, reduceMotion() ? 0 : landing + 150) : 0);
+    }, rects ? Math.max(450, reduceMotion() && !inkSteps() ? 0 : landing + 150) : 0);
   }
 
   function newDeal(n, rulesId) {
@@ -1219,18 +1224,25 @@ export function mountGame(host, o) {
     cards.slice(Math.max(0, loc.index - off)).forEach((c) => c.classList.add('pa-hover'));
     host.style.cursor = 'grab';
   }
-  /** Play the card under the pointer to its best spot: home first, else the engine's first idea for it. */
+  /**
+   * Play the card under the pointer to its best spot (right-click, two-finger click, Force Click):
+   * home first if that's safe (the auto-move rule), else the engine's first idea for it that isn't home.
+   * An unsafe card is never sent home this way; drag or double-tap it there.
+   */
   function bestMove(loc, why) {
     if (!loc || loc.index < 0 || won) return false;
     if (isStock(loc.pid)) { useStock(); return true; }
     const p = engine.pile(state, loc.pid);
-    if (loc.index === p.length - 1) {
+    const fz = engine.zones.foundation;
+    const homeOk = !engine.safeHome || engine.safeHome(state, loc.pid);
+    if (loc.index === p.length - 1 && homeOk) {
       const r = engine.check(state, loc.pid, loc.index, engine.zones.foundation + '.0');
       if (r.ok) { selection = null; clearHint(); commit({ from: loc.pid, index: loc.index, to: r.to }, null, { why }); return true; }
     }
-    const m = engine.legalMoves(state).find((x) => x.from === loc.pid && x.index === loc.index && x.kind !== 'stock');
+    const all = engine.legalMoves(state).filter((x) => x.from === loc.pid && x.index === loc.index && x.kind !== 'stock');
+    const m = all.find((x) => homeOk || !x.to.startsWith(fz + '.'));
     if (m) { selection = null; clearHint(); commit({ from: m.from, index: m.index, to: m.to }, null, { why }); return true; }
-    toast(t('table.noMoveForCard'));
+    toast(t(all.length ? 'table.notSafeHome' : 'table.noMoveForCard'));
     return false;
   }
   let mouseX = 0, mouseY = 0;
