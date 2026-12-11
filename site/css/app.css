@@ -650,5 +650,3 @@ html[data-ink] .pa-cursor.is-down { background: rgba(0, 0, 0, 0.4); }
 html[data-ink] .pa-stock-count { box-shadow: 0 0 0 1.5px #000 inset; }
 html[data-ink] .pa-toast { border: 2px solid #000; }
 html[data-ink] .pl-bar { box-shadow: 0 0 0 1.5px #000 inset; }
-/* One pixel taller than the screen, so boot.js can keep the page 1px off the top (no pull-to-refresh). */
-html[data-ink] .pa-game { min-height: calc(100vh + 1px); min-height: calc(100dvh + 1px); }
