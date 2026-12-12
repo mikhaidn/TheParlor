@@ -800,7 +800,7 @@ export function mountGame(host, o) {
         const fz = engine.zones.foundation;
         const piles = state[fz].map((p, i) => ({ pid: `${fz}.${i}`, suit: engine.foundationFace ? engine.foundationFace(p).suit : p[p.length - 1]?.suit, count: p.length,
           cards: engine.game === 'spider' ? p.slice() : p.slice().reverse() })).filter((f) => f.count);
-        try { await cascade(host, piles, { steps: inkSteps() }); } catch { /* the win screen still opens */ }
+        try { await cascade(host, piles, { steps: inkSteps(), style: tune('win.style'), arrivals, moves: moves.length }); } catch { /* the win screen still opens */ }
       }
       o.onWin && o.onWin(result);
     }, rects ? Math.max(450, reduceMotion() && !inkSteps() ? 0 : landing + 150) : 0);

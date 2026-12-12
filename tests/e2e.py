@@ -385,6 +385,16 @@ async def lab():
         print('lab tabs', tabs, '| overshoot', motion, '| export', exp)
         assert tabs == ['Controls', 'Drag & motion', 'Theme & type', 'Flags'] and motion == 8
         assert exp == {'app': 'parlor', 'lab': 1, 'overrides': {'drop.overshoot': 8, 'auto.easing': 'linear'}}
+        # Lab → Win: every win animation plays over the sandbox table and cleans up after itself.
+        played = []
+        for name in ['Ink trail', 'Share grid', 'Shuffle back', 'Royal procession', 'Flip wave', 'Seal', 'Cascade']:
+            await pg.get_by_role('radio', name=name).click()
+            await pg.locator('#lab-play-win').click()
+            await pg.locator('.pa-cascade').wait_for(state='attached')
+            await pg.locator('.pa-cascade').wait_for(state='detached', timeout=15000)
+            played.append(name)
+        print('lab wins played', played)
+        await pg.evaluate("localStorage.removeItem('parlor.lab.v1')")
         await pg.get_by_role('tab', name='Theme & type').click()
         await pg.get_by_label('felt colour', exact=True).fill('#2d6e8a')
         felt = await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--felt').trim()")

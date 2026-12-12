@@ -33,6 +33,8 @@ export const TUNABLES = [
   { group: 'other', key: 'tap.ms', def: DEFAULT_MOTION.tapMs, min: 0, max: 600, step: 10, unit: 'ms' },
   { group: 'other', key: 'undo.ms', def: DEFAULT_MOTION.undoMs, min: 0, max: 600, step: 10, unit: 'ms' },
   { group: 'layout', key: 'card.fan', def: 26, min: 14, max: 40, step: 1, unit: 'px' },
+  // The win animation (site/js/celebrate.js): the shipped cascade, or one of the design canvas's W1–W6.
+  { group: 'win', key: 'win.style', def: 'cascade', options: ['cascade', 'trail', 'grid', 'shuffle', 'court', 'flip', 'seal'] },
   { group: 'flags', key: 'share.format', def: 'squares', options: ['squares', 'bars', 'short'] },
   { group: 'trackpad', key: 'trackpad.mode', def: 'off', options: ['off', 'on'] },
   { group: 'trackpad', key: 'trackpad.speed', def: 2.2, min: 1, max: 4, step: 0.1, unit: 'x' },

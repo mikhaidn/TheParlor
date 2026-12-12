@@ -652,3 +652,9 @@ html[data-ink] .pa-toast { border: 2px solid #000; }
 html[data-ink] .pl-bar { box-shadow: 0 0 0 1.5px #000 inset; }
 /* One pixel taller than the screen, so boot.js can keep the page 1px off the top (no pull-to-refresh). */
 html[data-ink] .pa-game { min-height: calc(100vh + 1px); min-height: calc(100dvh + 1px); }
+
+/* Win animations other than the cascade (celebrate.js; Lab → Win). */
+.pa-cascade .pa-win-sq { position: absolute; border-radius: 4px; will-change: transform; }
+.pa-cascade .pa-win-seal { position: absolute; overflow: visible; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.35)); }
+html[data-ink] .pa-cascade .pa-win-seal { filter: none; }
+html[data-ink] .pa-cascade .pa-win-sq { box-shadow: 0 0 0 1px #000 inset; }
