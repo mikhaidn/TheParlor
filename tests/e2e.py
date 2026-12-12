@@ -1116,7 +1116,7 @@ async def settingsnav():
         await pg.locator('.pa-pad-btn', has_text='Menu').click()
         menu = await pg.locator('.pl-sheet-title').text_content()
         print('trackpad controller: pad buttons', pad, '| bar buttons showing', bar, '| pad Menu opens', menu)
-        assert pad == ['Undo', 'Hint', 'Menu'] and not bar and menu == 'Menu'
+        assert pad == ['Undo', 'Restart', 'Hint', 'Menu'] and not bar and menu == 'Menu'
         print('errors', errs); assert not errs
         await b.close()
 
