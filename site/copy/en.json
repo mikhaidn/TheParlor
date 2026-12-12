@@ -84,7 +84,6 @@
   },
 
   "freecell": {
-    "restart": "Restart this deal",
     "chooseDeal": "Choose deal number…",
     "leaveTitle": "Leave this game?",
     "leaveBody": "This deal will count as a loss.",
