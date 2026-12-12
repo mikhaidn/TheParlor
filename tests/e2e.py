@@ -792,6 +792,12 @@ async def dwell():
         print('dwell from Settings: rows off', off_rows, '| rows on', on_rows, '| saved', {k: saved.get(k) for k in ('hoverClick','hoverWait','hoverKey')}, '| popup at 0.1 s / later', early, late, '| LAB badge', lab_badge)
         assert off_rows == [False, False] and on_rows == [True, True] and saved['hoverClick'] == 'on' and saved['hoverWait'] == 300
         assert early == 0 and late == 1 and lab_badge == 0
+        # Design H1: showing its moves lifts the card, with a Put back chip; 0 sets it down.
+        lifted, back = await pg.locator('.pl-card.pa-lifted').count(), await pg.locator('.pa-move-back').count()
+        await pg.keyboard.press('0'); await pg.wait_for_timeout(100)
+        down = await pg.locator('.pl-card.pa-lifted').count() + await pg.locator('.pa-moves').count()
+        print('lift: cards up', lifted, '| put back chip', back, '| after 0', down)
+        assert lifted >= 1 and back == 1 and down == 0
         # Settings → Right-click a card → Show its moves: the hover popup, at once, with hover off.
         await pg.evaluate("localStorage.setItem('parlor.settings.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('parlor.settings.v1')), play: { ...JSON.parse(localStorage.getItem('parlor.settings.v1')).play, hoverClick: 'off', rightClick: 'moves' } })); localStorage.removeItem('parlor.game.freecell')")
         await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)

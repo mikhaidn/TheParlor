@@ -23,6 +23,8 @@ function tune(key) {
 }
 const mode = () => tune('dwell.mode');
 export const dwellOn = () => mode() !== 'off';
+/** The hover wait (Settings → Hover wait; the Lab's value while it applies). */
+export const dwellMs = () => tune('dwell.ms');
 const KEYS = { space: ' ', enter: 'Enter', f: 'f' };
 
 /** A page part (the game table) claims some elements: return { key, fire } for them, else null. */
