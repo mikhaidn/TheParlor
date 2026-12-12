@@ -38,12 +38,12 @@ function setUrl(deal) {
 const host = document.getElementById('game');
 const ctl = mountGame(host, {
   rulesId, deal: firstDeal, title: name, storageKey,
+  restartInMenu: true, // Restart in the bar, the menu and No more moves, as in the Daily
   onStart: () => markPlayed(statsKey),
   onWin: showWin,
   onNewGame: () => newGame(true),
   menu: () => [
     { label: t('common.newGame'), onClick: () => newGame(), primary: true },
-    { label: t('freecell.restart'), onClick: () => confirmLeave(() => ctl.restart()) },
     { label: t('freecell.chooseDeal'), onClick: chooseDeal },
     { label: t('common.allGames'), onClick: () => confirmLeave(() => { location.href = '../'; }, true) },
   ],
