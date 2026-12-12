@@ -405,7 +405,7 @@ html[data-rank-colors][data-theme="dark"] .pl-card.is-next { background: #e6cf86
 .pa-cursor.is-down { background: rgba(212, 173, 85, 0.5); }
 
 /* Trackpad in games (Settings → Play → Trackpad): under the board, above a bottom bar. */
-.pa-game > .pl-fc > .pa-trackpad { order: 1; position: static; flex: 1 1 160px; min-height: 160px; height: auto; }
+.pa-game > .pl-fc > .pa-trackpad { order: 1; position: relative; flex: 1 1 160px; min-height: 160px; height: auto; }
 html[data-bar="bottom"] .pa-game > .pl-fc:has(> .pa-trackpad) > .pl-bar { margin-top: 0; }
 
 /* What's left in the stock: Spider's deals, Klondike's cards. */
@@ -658,3 +658,15 @@ html[data-ink] .pa-game { min-height: calc(100vh + 1px); min-height: calc(100dvh
 .pa-cascade .pa-win-seal { position: absolute; overflow: visible; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.35)); }
 html[data-ink] .pa-cascade .pa-win-seal { filter: none; }
 html[data-ink] .pa-cascade .pa-win-sq { box-shadow: 0 0 0 1px #000 inset; }
+
+/* Showing a card's moves lifts it (design H1; table.js openPop). */
+.pl-card.pa-lifted { transform: translateY(-10px) rotate(-2deg); box-shadow: 0 0 0 1px var(--card-edge) inset, var(--shadow-lift); z-index: 3; transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
+.pa-move-back { position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 6px; height: 28px; margin: 0; padding: 0 12px 0 4px; border: 0; border-radius: 14px; background: #f4efe3; color: #2a2110; font: 600 13px/1 var(--font-ui); white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); cursor: pointer; }
+.pa-move-back .pa-move-num { position: static; width: 20px; height: 20px; line-height: 20px; font-size: 12px; background: #2a2110; color: #f4efe3; box-shadow: none; }
+.pa-move-back:hover, .pa-move-back:focus-visible { box-shadow: 0 0 0 3px var(--brass); outline: none; }
+.pa-pad-letgo { position: absolute; inset: 12px 12px auto; padding: 14px 12px; border-radius: 12px; border: 2px dashed var(--felt-line); color: var(--on-felt); font: 600 15px/20px var(--font-ui); text-align: center; pointer-events: none; background-image: linear-gradient(var(--brass), var(--brass)); background-repeat: no-repeat; background-size: 0% 3px; background-position: left bottom; }
+.pa-pad-letgo.is-armed { border-color: var(--brass); background-size: 100% 3px; transition: background-size var(--dwell-ms, 900ms) linear; }
+html[data-ink] .pl-card.pa-lifted { transition: none; box-shadow: 0 0 0 2px #000; }
+html[data-ink] .pa-move-back { background: #fff; color: #000; box-shadow: 0 0 0 2px #000; }
+html[data-ink] .pa-move-back .pa-move-num { background: #000; color: #fff; }
+html[data-ink] .pa-pad-letgo { border-color: #000; color: #000; }

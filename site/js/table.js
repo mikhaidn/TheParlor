@@ -20,7 +20,7 @@ import { t, tp, dsText, localize } from './strings.js';
 import { attachTrackpad } from './trackpad.js';
 import { reloadApp } from './pwa.js';
 import { note, setContext } from './recorder.js';
-import { addDwellTarget } from './dwell.js';
+import { addDwellTarget, dwellMs } from './dwell.js';
 import { encode as encodeReplay } from './replay-code.js';
 import { MOTION, springEase, reduceMotion, inkSteps, INK_MS, inkEase } from './motion.js';
 import { tune, labActive, labState, isLabPage } from './lab.js';
@@ -874,7 +874,17 @@ export function mountGame(host, o) {
   };
   const nameAt = (pid) => (topEl(pid) && topEl(pid).getAttribute('aria-label')) || '';
   function unglow() { host.querySelectorAll('.pa-dwell-target').forEach((x) => x.classList.remove('pa-dwell-target')); }
-  function closePop() { if (pop) { pop.el.remove(); pop.cardEl?.classList.remove('pa-move-from'); pop = null; unglow(); } }
+  // Showing a card's moves lifts it (design H1): the card and what's on it rise, with the pick sound.
+  // Closing without a move sets it down (putBack, with the place sound); a move plays its own sounds.
+  function closePop() {
+    if (!pop) return;
+    clearTimeout(pop.awayTimer);
+    pop.el.remove(); pop.padNote?.remove();
+    pop.cardEl?.classList.remove('pa-move-from');
+    pop.lifted.forEach((c) => c.classList.remove('pa-lifted'));
+    pop = null; unglow();
+  }
+  function putBack() { if (pop) { closePop(); sound('place'); } }
   function movesFor(loc) {
     const out = [], seen = new Set();
     const order = { home: 0, play: 0, pair: 1, on: 1, cell: 2, empty: 3 };
@@ -991,10 +1001,31 @@ export function mountGame(host, o) {
     if (!opts.length) { toast(t('dwell.none')); return; }
     const choose = (o) => { closePop(); selection = null; clearHint(); commit({ from: loc.pid, index: loc.index, to: o.to }, null, { why: 'hover menu' }); };
     const el = drawArrows(cardEl, opts, choose, 'is-choices');
+    const name = cardEl.getAttribute('aria-label') || '';
     el.setAttribute('role', 'group');
-    el.setAttribute('aria-label', t('dwell.canGo', { card: cardEl.getAttribute('aria-label') || '' }));
+    el.setAttribute('aria-label', t('dwell.canGo', { card: name }));
+    // Put back (0): a chip on the card's corner. Rest on it, click it, or press 0 or Esc.
+    const a = cardEl.getBoundingClientRect();
+    const back = Object.assign(document.createElement('button'), { type: 'button', className: 'pa-move-back' });
+    back.append(Object.assign(document.createElement('span'), { className: 'pa-move-num', textContent: '0' }), t('dwell.putBack'));
+    Object.assign(back.style, { left: a.left + a.width - 14 + 'px', top: a.top - 30 + 'px' });
+    back.addEventListener('click', putBack);
+    el.appendChild(back);
+    // Lift the card and everything on it.
+    const lifted = [cardEl];
+    for (let n = cardEl.nextElementSibling; n; n = n.nextElementSibling) if (n.classList.contains('pl-card')) lifted.push(n);
+    lifted.forEach((c) => c.classList.add('pa-lifted'));
     cardEl.classList.add('pa-move-from');
-    pop = { el, loc, awayAt: 0, opts, choose, cardEl };
+    // With the trackpad on, the pad is a big place to let go (design H3's spirit): rest the cursor on it.
+    let padNote = null;
+    const padEl = host.querySelector('.pa-trackpad');
+    if (padEl && host.classList.contains('pa-pad-on')) {
+      padNote = Object.assign(document.createElement('div'), { className: 'pa-pad-letgo', textContent: t('dwell.letGo', { card: name }) });
+      padNote.style.setProperty('--dwell-ms', dwellMs() + 'ms');
+      padEl.appendChild(padNote);
+    }
+    pop = { el, loc, opts, choose, cardEl, lifted, padNote, away: null, awayTimer: 0 };
+    sound('pick');
   }
   // Hint (design M2): one brass arrow from the hinted card to where it goes, while the hint shows.
   let hintLayer = null;
@@ -1004,18 +1035,24 @@ export function mountGame(host, o) {
     const fromEl = cardAt({ pid: hint.from, index: hint.index });
     if (fromEl) hintLayer = drawArrows(fromEl, [{ to: hint.to }], null, 'is-hint');
   }
-  // The arrows close once the pointer has been away from the card and its targets for a moment.
+  // A lifted card is set down once the pointer has been away from it and its targets for the hover
+  // wait, or has rested that long on the trackpad (the pad's own finger touches don't count).
   const popAway = (e) => {
     if (!pop) return;
-    const here = pop.el.contains(e.target) || (e.target.closest && e.target.closest(`[data-pile="${pop.loc.pid}"]`));
-    if (here) { pop.awayAt = 0; return; }
-    if (!pop.awayAt) pop.awayAt = performance.now();
-    else if (performance.now() - pop.awayAt > 1500) closePop();
+    const t0 = e.target.closest ? e.target : null;
+    const here = pop.el.contains(e.target) || (t0 && t0.closest(`[data-pile="${pop.loc.pid}"]`));
+    const onPad = !here && t0 && e.pointerType !== 'touch' && t0.closest('.pa-trackpad');
+    const away = here ? null : onPad ? 'pad' : 'away';
+    if (away === pop.away) return;
+    pop.away = away;
+    clearTimeout(pop.awayTimer);
+    pop.padNote?.classList.toggle('is-armed', away === 'pad');
+    if (away) pop.awayTimer = setTimeout(putBack, dwellMs());
   };
-  const popDown = (e) => { if (pop && !pop.el.contains(e.target)) closePop(); };
+  const popDown = (e) => { if (pop && !pop.el.contains(e.target)) putBack(); };
   const popKey = (e) => {
     if (!pop) return;
-    if (e.key === 'Escape') { closePop(); return; }
+    if (e.key === 'Escape' || e.key === '0') { e.preventDefault(); putBack(); return; }
     const n = /^[1-9]$/.test(e.key) ? +e.key : 0;
     if (n && pop.opts[n - 1]) { e.preventDefault(); e.stopPropagation(); pop.choose(pop.opts[n - 1]); }
   };

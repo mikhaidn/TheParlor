@@ -584,7 +584,9 @@
     "empty": "Empty column",
     "on": "On {card}",
     "pair": "Pair with {card}",
-    "play": "Play it"
+    "play": "Play it",
+    "putBack": "Put back",
+    "letGo": "Rest here to let go of {card}"
   },
 
   "games": {
