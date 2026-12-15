@@ -1225,6 +1225,9 @@ async def toss():
         # A slow lift and a flick down keep the card.
         await pg.evaluate("__throw(0.1)"); await pg.evaluate("__throw(1.7, Math.PI)")
         kept = await stat(1)
+        # With Trackpad off, a click holds nothing.
+        await pg.locator('.pa-toss-stage').click(position={'x': 180, 'y': 500}); await pg.wait_for_timeout(100)
+        assert await pg.locator('.pa-toss-card .is-selected').count() == 0 and await stat(1) == '10'
         # Nine good flicks and a wild one.
         for i in range(10):
             await pg.evaluate("([s, a]) => __throw(s, a)", [1.7, 1.0 if i == 4 else 0.0]); await pg.wait_for_timeout(120)
@@ -1255,6 +1258,18 @@ async def toss():
         c1 = await pg.evaluate(cur); left = await stat(1)
         print('toss: trackpad left', left, '| cursor', c0, c1)
         assert left == '7' and 0.45 < c0[0] < 0.55 and 0.6 < c0[1] < 0.95 and abs(c0[1] - c1[1]) < 0.02
+        # Tap to hold: a swipe with nothing held only steers; a tap picks the card up (and a second puts
+        # it down); then a plain flick throws, with no second touch.
+        pad_js = "async ([speed, ms]) => { const pad = document.querySelector('.pa-trackpad'), r = pad.getBoundingClientRect(); await __flick(pad, 1, { x: r.left + r.width / 2, y: r.bottom - 90 }, speed, 0, ms); }"
+        lifted = lambda: pg.locator('.pa-toss-card .pl-card.is-selected').count()
+        async def pad_do(speed, ms=110): await pg.evaluate(pad_js, [speed, ms]); await pg.wait_for_timeout(500)
+        await pad_do(1.7); steered = await stat(1)
+        await pad_do(0, 30); h1 = await lifted()
+        await pad_do(0, 30); h2 = await lifted()
+        await pad_do(0, 30); await pad_do(0.1); slow = await stat(1); h3 = await lifted()
+        await pad_do(1.7); thrown = await stat(1); h4 = await lifted()
+        print('toss: pad steer', steered, '| held', h1, h2, h3, h4, '| slow', slow, '| thrown', thrown)
+        assert [steered, slow, thrown] == ['7', '7', '6'] and [h1, h2, h3, h4] == [1, 0, 1, 0]
         # The pad's buttons, and a changed feel: the round says so and no best is kept.
         assert await pg.locator('.pa-pad-btn').all_text_contents() == ['Again', 'Menu']
         await pg.locator('.pa-pad-btn', has_text='Menu').click()

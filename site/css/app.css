@@ -676,6 +676,7 @@ html[data-ink] .pl-card.pa-lifted { transition: none; box-shadow: 0 0 0 2px #000
 .pa-toss-room { z-index: 0; } .pa-toss-hatback { z-index: 2; } .pa-toss-hatfront { z-index: 4; }
 .pa-toss-card { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; will-change: transform; }
 .pa-toss-card .pl-card { margin: 0; box-shadow: 0 0 0 1px var(--card-edge) inset, 0 2px 6px rgba(0, 0, 0, .35); transition: none; }
+.pa-toss-card .pl-card.is-selected { box-shadow: 0 0 0 1px var(--card-edge) inset, 0 0 0 5px var(--brass), 0 14px 22px rgba(0, 0, 0, .5); } /* held: tap on the trackpad */
 .pa-toss-shade { position: absolute; left: 0; top: 0; width: 100px; height: 32px; transform-origin: 0 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .5), transparent); pointer-events: none; }
 .pa-toss-dots { position: absolute; z-index: 6; top: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
 .pa-toss-dots span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--on-felt-muted); opacity: .55; }

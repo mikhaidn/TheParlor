@@ -618,8 +618,9 @@
     "newRound": "New round",
     "dots": "{n} of {of} in the hat",
     "how": "Flick up to throw",
+    "howHold": "Tap to hold, then flick up",
     "flickUp": "Flick up to throw",
-    "padHelp": "Tap, then touch and flick to throw",
+    "padHelp": "Tap to hold the card, then flick up",
     "in": "In the hat",
     "knockedIn": "Knocked one in",
     "streak": "{n} in a row",
@@ -677,7 +678,7 @@
       "curveTitle": "Bend it",
       "curve": "Swipe in a curve and the card bends that way in the air. A card lying on the brim still counts if a later one knocks it in.",
       "otherTitle": "Other ways to throw",
-      "other": "With Trackpad on, tap the pad, then touch again and flick. On a keyboard, aim with the left and right arrows, hold Space for strength and let go."
+      "other": "With Trackpad on, tap the pad to hold the card, then flick up to throw. Tap again to put it down. On a keyboard, aim with the left and right arrows, hold Space for strength and let go."
     },
     "klondike": {
       "title": "How to play Klondike",

@@ -2,8 +2,8 @@
 //
 //  · Touch or mouse: flick up anywhere on the room. Speed sets the distance, direction sets the aim,
 //    a curved swipe bends the flight.
-//  · Trackpad (Settings → Trackpad): the same pad and cursor as the card tables. Tap, then touch and
-//    flick (or hold a second finger and flick) throws; the cursor also presses every button.
+//  · Trackpad (Settings → Trackpad): the same pad and cursor as the card tables. Tap to hold the card,
+//    then flick; tap again to put it down. The cursor also presses every button.
 //  · Keyboard: left / right to aim, hold Space for strength, let go to throw.
 //
 // Drawing: the room and the hat are two canvases, redrawn only when the size, theme or distance
@@ -82,9 +82,9 @@ function syncPad() {
   if (on && !trackpad) {
     padBtns.replaceChildren(...actions().map((a) => { const b = el('button', 'pa-pad-btn', a.label); b.type = 'button'; b.addEventListener('click', a.onClick); return b; }));
     table.append(pad);
-    trackpad = attachTrackpad(host, pad, () => ({ speed: tune('trackpad.speed'), tapClick: tune('trackpad.click') !== 'secondOnly' }));
+    trackpad = attachTrackpad(host, pad, () => ({ speed: tune('trackpad.speed'), tapClick: tune('trackpad.click') !== 'secondOnly', onFinger: padFinger }));
     cursorToCard();
-  } else if (!on && trackpad) { trackpad.destroy(); trackpad = null; pad.remove(); }
+  } else if (!on && trackpad) { trackpad.destroy(); trackpad = null; pad.remove(); putDown(); }
 }
 
 /** The pad's cursor waits on the card in hand, so every flick starts with the whole room ahead of it. */
@@ -250,9 +250,9 @@ function newRound() {
   const deck = RANKS.flatMap((rank) => SUITS.map((suit) => ({ rank, suit })));
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   cards = deck.slice(0, ROUND).map(makeCard);
-  thrown = 0; over = false; streak = 0; aim = 0; charge = null; grip = null; meter.hidden = true;
+  thrown = 0; over = false; streak = 0; aim = 0; charge = null; grip = null; putDown(); meter.hidden = true;
   end.hidden = true; say.textContent = ''; say.className = 'pa-toss-say';
-  if (thrown === 0 && !read(KEY + '.seen', false)) speak(t('toss.how'), 'is-how');
+  if (thrown === 0 && !read(KEY + '.seen', false)) speak(t(getSettings().play.trackpad ? 'toss.howHold' : 'toss.how'), 'is-how');
   sound('deal');
   renderBar();
 }
@@ -266,6 +266,7 @@ const inHand = () => (!over && thrown < ROUND ? cards[thrown] : null);
 function toss(flick) {
   const c = inHand();
   if (!c) return;
+  putDown();
   c.s = throwCard(launch(flick, feel));
   c.s.x += hand.x; c.s.y += Math.max(-0.1, hand.y); c.s.turn = hand.turn;
   if (reduceMotion()) c.s.turnV = 0;
@@ -278,30 +279,59 @@ function toss(flick) {
 }
 
 const scale = (e) => (e.pointerId === CURSOR_ID ? tune('trackpad.speed') : 1); // the cursor outruns the finger
-stage.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button, input, .pa-toss-feel, .pa-toss-end') || grip || !inHand() || e.button > 0) return;
+const onPanel = (e) => e.target.closest?.('button, input, .pa-toss-feel, .pa-toss-end');
+const sample = (g, e) => {
+  const now = performance.now(), last = g.path[g.path.length - 1];
+  const p = { x: e.clientX / g.k, y: e.clientY / g.k, t: now };
+  if (last) g.travel += Math.hypot(p.x - last.x, p.y - last.y);
+  g.path.push(p); g.start ??= p;
+  while (g.path.length > 2 && now - g.path[0].t > 400) g.path.shift();
+};
+const takeUp = (id, k) => ({ id, k, path: [], travel: 0 });
+
+// Trackpad only: a tap holds the card, with nothing pressed, and the next stroke on the pad throws it.
+let heldAt = 0; // when it was picked up; 0 = not held
+function hold() {
+  heldAt = performance.now();
+  cards[thrown].face.classList.add('is-selected');
+  cursorToCard();
+  if (say.classList.contains('is-how')) speak('');
+}
+function putDown() {
+  heldAt = 0;
+  for (const c of cards) c.face.classList.remove('is-selected');
+}
+
+table.addEventListener('pointerdown', (e) => {
+  // The room hears every pointer. The pad's cursor can also be resting on the bar: a tap there counts too.
+  if (!stage.contains(e.target) && e.pointerId !== CURSOR_ID) return;
+  if (onPanel(e) || grip || !inHand() || e.button > 0) return;
   e.preventDefault(); stage.classList.add('by-touch'); stage.focus({ preventScroll: true }); // no focus ring for a finger
-  const k = scale(e);
-  grip = { id: e.pointerId, k, path: [{ x: e.clientX / k, y: e.clientY / k, t: performance.now() }] };
+  grip = takeUp(e.pointerId, scale(e));
+  sample(grip, e);
   sound('pick');
 });
-addEventListener('pointermove', (e) => {
-  if (!grip || e.pointerId !== grip.id) return;
-  const now = performance.now();
-  grip.path.push({ x: e.clientX / grip.k, y: e.clientY / grip.k, t: now });
-  while (grip.path.length > 2 && now - grip.path[0].t > 400) grip.path.shift();
-  grip.start ??= grip.path[0];
-}, { capture: true, passive: true });
-function letGo(e) {
-  if (!grip || e.pointerId !== grip.id) return;
+addEventListener('pointermove', (e) => { if (grip && e.pointerId === grip.id) sample(grip, e); }, { capture: true, passive: true });
+
+function letGo(up) {
   const g = grip; grip = null;
-  const flick = e.type === 'pointerup' ? readFlick(g.path, performance.now()) : null;
+  const flick = up ? readFlick(g.path, performance.now()) : null;
+  const onPad = g.id === CURSOR_ID, still = g.travel < 8;
   if (flick) toss(flick);
-  else if (g.path.length > 4) speak(t('toss.flickUp'));
-  if (e.pointerId === CURSOR_ID && g.path.length > 4) cursorToCard();
+  else if (onPad && up && still) {
+    // A tap on the pad: pick the card up, or put a held one back (a double-tap still just picks it up).
+    if (!g.stroke) { if (!heldAt) hold(); else if (performance.now() - heldAt > 400) putDown(); }
+  } else if (onPad ? !still : g.path.length > 4) speak(t('toss.flickUp'));
+  if (onPad && !still) cursorToCard();
 }
-addEventListener('pointerup', letGo, true);
-addEventListener('pointercancel', letGo, true);
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (e) => {
+  if (grip && e.pointerId === grip.id) letGo(type === 'pointerup');
+}, true);
+/** The pad's steering finger: with a card held, its next stroke is the throw. */
+function padFinger(what) {
+  if (what === 'down') { if (heldAt && !grip && inHand()) grip = { ...takeUp(CURSOR_ID, tune('trackpad.speed')), stroke: true }; }
+  else if (grip?.stroke) letGo(what === 'up');
+}
 // Keep the browser from scrolling, pulling to refresh or swiping back mid-flick.
 for (const type of ['touchstart', 'touchmove']) stage.addEventListener(type, (e) => { if (e.cancelable && !e.target.closest('button, input, .pa-toss-feel, .pa-toss-end')) e.preventDefault(); }, { passive: false });
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -313,6 +343,7 @@ stage.addEventListener('keydown', (e) => {
   stage.classList.remove('by-touch');
   if (e.target !== stage || !inHand()) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); aim = Math.max(-0.5, Math.min(0.5, aim + (e.key === 'ArrowLeft' ? -0.04 : 0.04))); }
+  else if (e.key === 'Escape') putDown();
   else if (e.key === ' ') { e.preventDefault(); if (charge == null) { charge = performance.now(); meter.hidden = false; } }
 });
 stage.addEventListener('keyup', (e) => {
@@ -380,11 +411,11 @@ function frame(now) {
   const c = inHand();
   if (c) {
     // The card in hand leans after the finger, and comes back when it's let go.
-    const p = grip?.path, from = grip?.start ?? p?.[0], to = p?.[p.length - 1], k = 1 - Math.exp(-dt * 18);
+    const g = grip, p = g?.path.length ? g.path : null, from = g?.start, to = p?.[p.length - 1], k = 1 - Math.exp(-dt * 18);
     const tx = p ? Math.max(-0.3, Math.min(0.3, (to.x - from.x) / W * 0.9)) : 0, ty = p ? Math.max(-0.16, Math.min(0.22, (from.y - to.y) / H * 0.9)) : 0;
     hand.x += (tx - hand.x) * k; hand.y += (ty - hand.y) * k; hand.turn += ((p ? -tx * 0.9 : 0) - aim - hand.turn) * k;
     c.node.hidden = false;
-    place(c, { x: HOLD.x + hand.x, y: HOLD.y + hand.y, z: HOLD.z, tilt: 1.15, roll: 0, turn: hand.turn, state: 'hand' });
+    place(c, { x: HOLD.x + hand.x, y: HOLD.y + hand.y + (heldAt ? 0.04 : 0), z: HOLD.z, tilt: 1.15, roll: 0, turn: hand.turn, state: 'hand' });
   }
   for (const o of cards) if (o.s) { o.node.hidden = false; place(o, o.s); }
   if (charge != null) meter.firstChild.style.transform = `scaleY(${strength(now - charge).toFixed(3)})`;
