@@ -108,6 +108,9 @@ const jitter = (amount) => 1 + (Math.random() - 0.5) * 2 * amount;
  */
 export function sound(slot, opts = {}) {
   if (!cfg.on) return;
+  // Hovering can ask for sounds before the first tap, click or key. The browser would hold them all
+  // and play them at once on that first press, so they're dropped instead.
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   heard.push(slot); if (heard.length > 50) heard.shift();
   const c = start();
   if (!c || c.state === 'closed') return;
