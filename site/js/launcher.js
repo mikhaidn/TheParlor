@@ -37,6 +37,25 @@ function solitaireTile(game) {
   return { game, meta, href: game + '/' };
 }
 
+/** Card Toss (toss/): the best round so far, else what the game is. */
+function tossMeta() {
+  const n = read('parlor.toss.v1', null)?.best;
+  return n ? t('launcher.tossBest', { n }) : t('launcher.tossMeta');
+}
+/** A top hat with cards landing in it, drawn with the tile glyphs' own parts. */
+function tossGlyph() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const part = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  const card = (x, y, turn, cls) => part('rect', { x, y, width: 13, height: 18, rx: 1.5, class: cls, transform: `rotate(${turn} ${x + 6.5} ${y + 9})` });
+  return [
+    card(26, 10, -32, 'g-card'), card(47, 24, -14, 'g-card'), card(60, 22, 10, 'g-back'),
+    part('path', { d: 'M42 40h36l-3 24q-15 4-30 0z', class: 'g-hat' }),
+    part('path', { d: 'M42.6 45h34.8l-.7 5H43.3z', class: 'g-hat-band' }),
+    part('rect', { x: 34, y: 37, width: 52, height: 5, rx: 2.5, class: 'g-hat' }),
+    card(84, 8, 24, 'g-back'),
+  ];
+}
+
 function renderTiles() {
   const today = dailyNumber();
   const sum = summary(today);
@@ -59,12 +78,14 @@ function renderTiles() {
     solitaireTile('spider'),
     solitaireTile('pyramid'),
     solitaireTile('tripeaks'),
+    { game: 'freecell', title: t('games.toss'), meta: tossMeta(), href: 'toss/', art: tossGlyph },
     { game: 'hearts', meta: t('common.comingSoon') },
   ];
   const grid = document.getElementById('games');
   grid.replaceChildren();
   for (const g of games) {
     const tile = P.GameTile({ game: g.game, title: g.title, meta: g.meta, onClick: g.href ? go(g.href) : undefined });
+    if (g.art) tile.querySelector('.pl-glyph')?.replaceChildren(...g.art());
     if (!g.href) { tile.setAttribute('aria-disabled', 'true'); tile.tabIndex = -1; }
     grid.append(tile);
   }

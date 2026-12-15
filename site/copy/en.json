@@ -49,7 +49,9 @@
     "klondikeMeta": "Draw one or draw three",
     "spiderMeta": "One, two or four suits",
     "tripeaksMeta": "Up or down one, three peaks to clear",
-    "pyramidMeta": "Pairs that add up to 13"
+    "pyramidMeta": "Pairs that add up to 13",
+    "tossMeta": "Flick ten cards into the hat",
+    "tossBest": "Best: {n} of 10"
   },
 
   "table": {
@@ -504,6 +506,9 @@
     "pyramidTitle": "Pyramid — Parlor",
     "pyramidDescription": "Pyramid solitaire: clear the pyramid in pairs that add up to 13.",
     "pyramidTable": "Pyramid table",
+    "tossTitle": "Card Toss — Parlor",
+    "tossDescription": "Flick ten cards into a top hat.",
+    "tossTable": "Card Toss table",
     "labTitle": "Lab — Parlor",
     "labDescription": "Tunables and a sandbox for Parlor."
   },
@@ -590,7 +595,8 @@
     "klondike": "Klondike",
     "spider": "Spider",
     "tripeaks": "TriPeaks",
-    "pyramid": "Pyramid"
+    "pyramid": "Pyramid",
+    "toss": "Card Toss"
   },
 
   "peaks": {
@@ -602,6 +608,58 @@
     "not13": "Those two don’t add up to 13."
   },
 
+  "toss": {
+    "round": "Ten cards",
+    "roundFeel": "Ten cards · your feel",
+    "inHat": "In the hat",
+    "left": "Left",
+    "best": "Best",
+    "again": "Again",
+    "newRound": "New round",
+    "dots": "{n} of {of} in the hat",
+    "how": "Flick up to throw",
+    "flickUp": "Flick up to throw",
+    "padHelp": "Tap, then touch and flick to throw",
+    "in": "In the hat",
+    "knockedIn": "Knocked one in",
+    "streak": "{n} in a row",
+    "miss": {
+      "short": "Short",
+      "long": "Too far",
+      "left": "Left of it",
+      "right": "Right of it",
+      "rim": "Off the brim"
+    },
+    "score": "{n} of {of}",
+    "perfect": "Every card in the hat.",
+    "newBest": "Your best yet.",
+    "bestIs": "Your best is {n}.",
+    "notCounted": "Bests only count at the normal feel.",
+    "stageLabel": "A top hat across the room. Flick up to throw a card. Or aim with the left and right arrow keys, hold Space for strength and let go.",
+    "reloadHelp": "Refreshes the page and picks up any new version. This round starts over.",
+    "feel": {
+      "title": "Adjust the feel",
+      "help": "Throw strength, gravity, spin, aim help and distance, while you play.",
+      "reset": "Reset",
+      "copy": "Copy values",
+      "copied": "Values copied.",
+      "copyFailed": "Couldn’t copy the values.",
+      "knob": {
+        "power": "Throw strength",
+        "gravity": "Gravity",
+        "spin": "Spin",
+        "help": "Aim help",
+        "distance": "Distance"
+      },
+      "value": {
+        "power": "{v}%",
+        "gravity": "{v}",
+        "spin": "{v}%",
+        "help": "{v}%",
+        "distance": "{v} m"
+      }
+    }
+  },
   "solitaire": {
     "spiderHome": "Full runs go home by themselves.",
     "notHere": "Cards can’t go there.",
@@ -610,6 +668,17 @@
   },
 
   "rules": {
+    "toss": {
+      "title": "How to play Card Toss",
+      "goalTitle": "Goal",
+      "goal": "Land as many of your ten cards in the hat as you can.",
+      "throwTitle": "Throw",
+      "throw": "Flick up anywhere in the room. A faster flick goes further, and the card goes the way you flick. A slow lift keeps it in your hand.",
+      "curveTitle": "Bend it",
+      "curve": "Swipe in a curve and the card bends that way in the air. A card lying on the brim still counts if a later one knocks it in.",
+      "otherTitle": "Other ways to throw",
+      "other": "With Trackpad on, tap the pad, then touch again and flick. On a keyboard, aim with the left and right arrows, hold Space for strength and let go."
+    },
     "klondike": {
       "title": "How to play Klondike",
       "goalTitle": "Goal",

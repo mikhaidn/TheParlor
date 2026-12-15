@@ -12,6 +12,7 @@ const ASSETS = [
   "./lab/",
   "./pyramid/",
   "./spider/",
+  "./toss/",
   "./tripeaks/",
   "./content/packs/bakers-game.pack.json",
   "./content/packs/gilded.pack.json",
@@ -70,6 +71,8 @@ const ASSETS = [
   "./js/store.js",
   "./js/strings.js",
   "./js/table.js",
+  "./js/toss-page.js",
+  "./js/toss.js",
   "./js/trackpad.js",
   "./klondike/index.html",
   "./lab/index.html",
@@ -79,6 +82,7 @@ const ASSETS = [
   "./parlor/tokens.css",
   "./pyramid/index.html",
   "./spider/index.html",
+  "./toss/index.html",
   "./tripeaks/index.html",
   "./vendor/qrcode.js"
 ];
