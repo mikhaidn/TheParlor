@@ -152,6 +152,8 @@ export function attachTrackpad(table, pad, opts) {
 
   return {
     refresh: place,
+    /** Put the cursor somewhere (Card Toss: back on the next card after a throw). */
+    moveTo(nx, ny) { x = nx; y = ny; placed = true; place(); },
     destroy() {
       clearTimeout(pendingClick); cursor.remove();
       removeEventListener('resize', place); removeEventListener('scroll', place);

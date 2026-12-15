@@ -1204,7 +1204,76 @@ async def settingsnav():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens, 'create': create, 'settingsnav': settingsnav}
+async def toss():
+    # Card Toss: flick ten cards (timed touch moves, so speed is read as it is from a finger), the end
+    # panel, the best score and its tile, a changed feel not counting, the keyboard, and the trackpad.
+    flick_js = r"""
+      window.__flick = async (el, id, at, speed, angle = 0, ms = 110) => {
+        let { x, y } = at; const ev = (type) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y }));
+        ev('pointerdown'); const t0 = performance.now(); let last = t0;
+        while (last - t0 < ms) { await new Promise((r) => setTimeout(r, 8)); const n = performance.now(), d = n - last; x += Math.sin(angle) * speed * d; y -= Math.cos(angle) * speed * d; last = n; ev('pointermove'); }
+        ev('pointerup');
+      };
+      window.__throw = (speed, angle) => { const s = document.querySelector('.pa-toss-stage'), r = s.getBoundingClientRect(); return __flick(s, 5, { x: r.left + r.width / 2, y: r.bottom - 120 }, speed, angle); }; 0"""
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE); await pg.locator('.pl-tile', has_text='Card Toss').click()
+        stat = lambda i: pg.locator('.pl-stat-value').nth(i).text_content()
+        await pg.locator('.pa-toss-card:not([hidden])').wait_for(); await pg.evaluate(flick_js)
+        # A slow lift and a flick down keep the card.
+        await pg.evaluate("__throw(0.1)"); await pg.evaluate("__throw(1.7, Math.PI)")
+        kept = await stat(1)
+        # Nine good flicks and a wild one.
+        for i in range(10):
+            await pg.evaluate("([s, a]) => __throw(s, a)", [1.7, 1.0 if i == 4 else 0.0]); await pg.wait_for_timeout(120)
+        await pg.locator('.pa-toss-end:not([hidden])').wait_for(timeout=15000)
+        n = int(await stat(0)); left = await stat(1); best = await stat(2)
+        score = await pg.locator('.pa-toss-score').text_content(); dots = await pg.locator('.pa-toss-dots .is-in').count()
+        print('toss: kept', kept, '| score', score, '| dots', dots, '| best', best)
+        assert kept == '10' and left == '0' and 7 <= n <= 9 and score == f'{n} of 10' and dots == n and best == str(n)
+        # Again, after a reload the best is still there, and the tile shows it.
+        await pg.get_by_role('button', name='Again').last.click()
+        assert await stat(0) == '0' and await pg.locator('.pa-toss-end').is_hidden()
+        await pg.reload(); await pg.locator('.pa-toss-card:not([hidden])').wait_for(); await pg.evaluate(flick_js)
+        assert await stat(2) == str(n)
+        # Keyboard: hold Space, let go.
+        await pg.locator('.pa-toss-stage').focus(); await pg.keyboard.press('ArrowLeft')
+        await pg.keyboard.down('Space'); await pg.wait_for_timeout(300); meter = await pg.locator('.pa-toss-meter').is_visible(); await pg.keyboard.up('Space')
+        assert meter and await stat(1) == '9'
+        # Trackpad: the cursor waits on the card; tap, then touch and flick; it comes back for the next.
+        await pg.get_by_role('button', name='Menu').click()
+        await pg.locator('.pa-quick-row', has_text='Trackpad').get_by_role('switch').click()
+        await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached'); await pg.wait_for_timeout(150)
+        cur = "(() => { const m = /translate\\(([-\\d.]+)px, ([-\\d.]+)px\\)/.exec(document.querySelector('.pa-cursor').style.transform), r = document.querySelector('.pa-toss-stage').getBoundingClientRect(); return [(m[1] - r.left) / r.width, (m[2] - r.top) / r.height]; })()"
+        c0 = await pg.evaluate(cur)
+        for _ in range(2):
+            await pg.evaluate("""async () => { const pad = document.querySelector('.pa-trackpad'), r = pad.getBoundingClientRect(), at = { x: r.left + r.width / 2, y: r.bottom - 90 };
+              await __flick(pad, 1, at, 0, 0, 30); await new Promise((f) => setTimeout(f, 60)); await __flick(pad, 1, at, 1.7); }""")
+            await pg.wait_for_timeout(250)
+        c1 = await pg.evaluate(cur); left = await stat(1)
+        print('toss: trackpad left', left, '| cursor', c0, c1)
+        assert left == '7' and 0.45 < c0[0] < 0.55 and 0.6 < c0[1] < 0.95 and abs(c0[1] - c1[1]) < 0.02
+        # The pad's buttons, and a changed feel: the round says so and no best is kept.
+        assert await pg.locator('.pa-pad-btn').all_text_contents() == ['Again', 'Menu']
+        await pg.locator('.pa-pad-btn', has_text='Menu').click()
+        await pg.get_by_role('button', name='Adjust the feel').click()
+        await pg.locator('.pa-toss-knob input').nth(3).fill('100')
+        sub = await pg.locator('.pl-bar-deal').text_content()
+        await pg.locator('.pa-toss-feel').get_by_role('button', name='Done').click()
+        await pg.locator('.pa-pad-btn', has_text='Again').click()
+        for i in range(10): await pg.evaluate("__throw(1.7, 0)"); await pg.wait_for_timeout(60)
+        await pg.locator('.pa-toss-end:not([hidden])').wait_for(timeout=15000)
+        note = await pg.locator('.pa-toss-end p').text_content(); kept_best = await stat(2)
+        print('toss: feel', sub, '|', await stat(0), 'in |', note)
+        assert 'your feel' in sub and kept_best == str(n)
+        await pg.goto(BASE); tile = await pg.locator('.pl-tile', has_text='Card Toss').text_content()
+        assert f'Best: {n} of 10' in tile, tile
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens, 'create': create, 'settingsnav': settingsnav, 'toss': toss}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

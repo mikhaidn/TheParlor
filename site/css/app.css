@@ -662,3 +662,47 @@ html[data-ink] .pa-cascade .pa-win-sq { box-shadow: 0 0 0 1px #000 inset; }
 /* Showing a card's moves tilts it up (design H1; table.js openPop). */
 .pl-card.pa-lifted { transform: translateY(-10px) rotate(-2deg); box-shadow: 0 0 0 1px var(--card-edge) inset, var(--shadow-lift); z-index: 3; transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
 html[data-ink] .pl-card.pa-lifted { transition: none; box-shadow: 0 0 0 2px #000; }
+
+/* ---------- Card Toss (site/toss/, toss-page.js) ----------
+   Layers, back to front: room 0 · cards behind the hat 1 · back of the hat 2 · cards in it 3 ·
+   front of the hat 4 · cards nearer than it 5 · words and panels 6+. */
+.pa-toss { height: 100vh; height: 100dvh; }
+.pa-toss > .pl-fc { display: flex; flex-direction: column; min-height: 0; gap: var(--space-3); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); }
+.pa-toss-stage { position: relative; flex: 3 1 0; min-height: 260px; overflow: hidden; border-radius: var(--radius-lg); background: var(--felt-deep); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; isolation: isolate; outline: none; }
+.pa-toss-stage:active { cursor: grabbing; }
+.pa-toss-stage:focus-visible:not(.by-touch) { box-shadow: 0 0 0 2px var(--focus-felt); }
+.pa-toss.pa-pad-on .pa-trackpad { flex: 2 1 0; min-height: 190px; position: static; height: auto; }
+.pa-toss-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pa-toss-room { z-index: 0; } .pa-toss-hatback { z-index: 2; } .pa-toss-hatfront { z-index: 4; }
+.pa-toss-card { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; will-change: transform; }
+.pa-toss-card .pl-card { margin: 0; box-shadow: 0 0 0 1px var(--card-edge) inset, 0 2px 6px rgba(0, 0, 0, .35); transition: none; }
+.pa-toss-shade { position: absolute; left: 0; top: 0; width: 100px; height: 32px; transform-origin: 0 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .5), transparent); pointer-events: none; }
+.pa-toss-dots { position: absolute; z-index: 6; top: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+.pa-toss-dots span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--on-felt-muted); opacity: .55; }
+.pa-toss-dots .is-in { background: var(--brass); border-color: var(--brass); opacity: 1; }
+.pa-toss-dots .is-out { background: var(--felt-deep); border-color: var(--felt-deep); opacity: .9; }
+.pa-toss-say { position: absolute; z-index: 6; top: 44px; left: 16px; right: 16px; text-align: center; font: 600 26px/32px var(--font-display); color: var(--on-felt); opacity: 0; transform: translateY(6px); transition: opacity 160ms ease-out, transform 160ms ease-out; pointer-events: none; text-shadow: 0 1px 6px rgba(0, 0, 0, .45); }
+.pa-toss-say.is-on { opacity: 1; transform: none; }
+.pa-toss-say.is-in { color: var(--brass); }
+.pa-toss-meter { position: absolute; z-index: 6; right: 18px; bottom: 24px; width: 16px; height: 140px; border-radius: 8px; border: 2px solid var(--on-felt); background: var(--felt-deep); overflow: hidden; }
+.pa-toss-meter span { position: absolute; inset: 0; background: var(--brass); transform: scaleY(0); transform-origin: bottom; }
+.pa-toss-end { position: absolute; z-index: 7; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(300px, calc(100% - 32px)); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lift); text-align: center; cursor: default; }
+.pa-toss-end p { margin: 0 0 var(--space-3); color: var(--ink-muted); }
+.pa-toss-end .pl-btn { width: 100%; justify-content: center; min-height: 52px; }
+.pa-toss-score { display: block; font: 600 34px/40px var(--font-display); }
+.pa-toss-feel { position: absolute; z-index: 8; top: 8px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 16px)); padding: 8px 12px 10px; border-radius: 12px; background: color-mix(in srgb, var(--felt-deep) 90%, transparent); color: var(--on-felt); cursor: default; touch-action: auto; }
+.pa-toss-feel-head, .pa-toss-feel-foot { display: flex; align-items: center; gap: 8px; }
+.pa-toss-feel-head h2 { flex: 1; margin: 0; font: 600 17px/24px var(--font-display); }
+.pa-toss-feel-foot .pl-btn { flex: 1; justify-content: center; }
+.pa-toss-knob { display: grid; grid-template-columns: 112px minmax(0, 1fr) 48px; align-items: center; gap: 8px; min-height: 36px; font: 400 14px/18px var(--font-ui); }
+.pa-toss-knob input { width: 100%; height: 36px; margin: 0; accent-color: var(--brass); touch-action: pan-y; }
+.pa-toss-knob output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+html[data-ink] .pa-toss-stage::after { content: ''; position: absolute; inset: 0; z-index: 6; border: 2px solid #000; border-radius: inherit; pointer-events: none; }
+html[data-ink] .pa-toss-feel, html[data-ink] .pa-toss-end { box-shadow: 0 0 0 2px #000 inset; }
+html[data-ink] .pa-toss-say { text-shadow: none; transition: none; }
+html[data-ink] .pa-toss-shade { background: #9a9a9a; }
+html[data-ink] .pa-toss-dots span { border-color: #000; opacity: 1; }
+html[data-ink] .pa-toss-dots .is-in { background: #000; }
+html[data-ink] .pa-toss-dots .is-out { background: #fff; border-style: dashed; }
+.pl-glyph .g-hat { fill: #17181a; stroke: var(--felt-line); stroke-width: .6; }
+.pl-glyph .g-hat-band { fill: var(--card-back); }
