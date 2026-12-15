@@ -125,6 +125,20 @@ async def play():
         await last.click()
         print('wobbly tap selects', wobble == 1, '| tap again clears', await pg.locator('.pl-card.is-selected').count() == 0)
         assert wobble == 1 and await pg.locator('.pl-card.is-selected').count() == 0
+        # A dragged card lands on the pile it overlaps most, even with the finger still on its own column:
+        # grab the card by its left edge and pull it 70% of the way onto the next one.
+        async def edge_drag():
+            bb = await last.bounding_box()
+            nxt = await pg.locator('[data-pile="tableau.1"]').bounding_box()
+            x, y, dx = bb['x'] + 2, bb['y'] + bb['height'] / 2, (nxt['x'] - bb['x']) * 0.7
+            await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + dx, y, steps=6)
+            over = await pg.evaluate("([x, y]) => document.elementsFromPoint(x, y).map(e => e.closest('.pl-board > [data-pile]')?.dataset.pile).find(Boolean)", [x + dx, y])
+            await pg.mouse.up(); return over
+        over = await edge_drag()
+        said = await pg.locator('.pa-toast').text_content()
+        picked = await pg.locator('.pl-card.is-selected').count()
+        print('drag by the edge: finger over', over, '| refused by the next column:', said)
+        assert over == 'tableau.0' and said and picked == 0
         sol = await get_solution(pg, 1)
         print('deal 1 user moves', len(sol))
         for i, m in enumerate(sol):
@@ -379,12 +393,12 @@ async def lab():
         tabs = await pg.locator('.lab-tab').all_text_contents()
         await pg.get_by_role('tab', name='Drag & motion').click()
         await pg.locator('#knob-drop_overshoot').fill('8')
-        await pg.get_by_role('radio', name='Linear').click()
+        await pg.get_by_role('radio', name='Under finger').click()
         motion = await pg.evaluate("import('../js/motion.js').then(x => x.MOTION.dropOvershoot)")
         exp = json.loads(await pg.locator('#lab-export').input_value())
         print('lab tabs', tabs, '| overshoot', motion, '| export', exp)
         assert tabs == ['Controls', 'Drag & motion', 'Theme & type', 'Flags'] and motion == 8
-        assert exp == {'app': 'parlor', 'lab': 1, 'overrides': {'drop.overshoot': 8, 'auto.easing': 'linear'}}
+        assert exp == {'app': 'parlor', 'lab': 1, 'overrides': {'drop.overshoot': 8, 'drop.rule': 'pointer'}}
         # Lab → Win: every win animation plays over the sandbox table and cleans up after itself.
         played = []
         for name in ['Ink trail', 'Share grid', 'Shuffle back', 'Royal procession', 'Flip wave', 'Seal', 'Cascade']:

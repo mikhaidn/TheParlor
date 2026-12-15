@@ -25,7 +25,7 @@ import { encode as encodeReplay } from './replay-code.js';
 import { MOTION, springEase, reduceMotion, inkSteps, INK_MS, inkEase } from './motion.js';
 import { tune, labActive, labState, isLabPage } from './lab.js';
 
-// Drag threshold and double-tap window are Parlor Lab tunables (site/js/lab.js).
+// Drag threshold, double-tap window and drop rule are Parlor Lab tunables (site/js/lab.js).
 
 const PAD_MIN = 160; // the trackpad's smallest height; it grows to fill the free felt
 const LOW_TOP = 0.36; // Table position Low: where the top row of cards starts, as a share of the screen height
@@ -1132,19 +1132,38 @@ export function mountGame(host, o) {
     placeGhost(d);
   }
 
-  // A dragged card lands on the pile under the finger (or the trackpad cursor), never on whatever the
-  // card itself happens to overlap. Anywhere below a column's last card still counts as that column.
-  // Its own pile counts too: endDrag() takes that as a tap.
+  // A dragged card lands on the pile it overlaps most (the Lab's drop.rule can make it the finger's pile).
   function dropTarget() {
-    const x = press.x + press.drag.dx, y = press.y + press.drag.dy;
-    let below = null, belowTop = -Infinity;
-    for (const el of host.querySelectorAll('.pl-board > [data-pile]')) {
-      const r = el.getBoundingClientRect();
-      if (x < r.left || x > r.right) continue;
-      if (y >= r.top && y <= r.bottom) return el.dataset.pile;
-      if (y > r.bottom && r.top > belowTop && el.dataset.pile.startsWith('tableau')) { below = el.dataset.pile; belowTop = r.top; }
+    if (tune('drop.rule') === 'pointer') {
+      // The pile under the finger (Lab option), measured from where the card was grabbed.
+      const x = press.x + press.drag.dx, y = press.y + press.drag.dy;
+      for (const el of host.querySelectorAll('.pl-board > [data-pile]')) {
+        if (el.dataset.pile === press.loc.pid) continue;
+        const r = el.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return el.dataset.pile;
+      }
+      return null;
     }
-    return below;
+    const g = press.drag.ghost.firstElementChild.getBoundingClientRect();
+    let best = null, bestArea = 0;
+    host.querySelectorAll('.pl-board > [data-pile]').forEach((el) => {
+      if (el.dataset.pile === press.loc.pid) return;
+      const r = el.getBoundingClientRect();
+      const w = Math.min(g.right, r.right) - Math.max(g.left, r.left);
+      const h = Math.min(g.bottom, r.bottom) - Math.max(g.top, r.top);
+      const area = w > 0 && h > 0 ? w * h : 0;
+      if (area > bestArea) { bestArea = area; best = el.dataset.pile; }
+    });
+    return best;
+  }
+
+  const WOBBLE = 20; // px
+  /** Is the finger (or cursor) still over the pile the drag came from, or below its last card? */
+  function overOwnPile() {
+    const el = host.querySelector(`.pl-board > [data-pile="${press.loc.pid}"]`);
+    if (!el) return false;
+    const x = press.x + press.drag.dx, y = press.y + press.drag.dy, r = el.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && (y <= r.bottom || press.loc.pid.startsWith('tableau'));
   }
 
   function endDrag() {
@@ -1154,8 +1173,9 @@ export function mountGame(host, o) {
     // (a tilted card's bounding box is wider and can overlap the next pile). The glide rotates it out.
     const tilt = d.tilt; d.tilt = 0; placeGhost(d);
     const to = dropTarget();
-    if (to === press.loc.pid) {
+    if (overOwnPile() && (!to || Math.hypot(d.dx, d.dy) < WOBBLE)) {
       // Let go back on its own pile: a tap that wobbled (a stylus, a shaky finger), so select it.
+      // A wobble can brush the next column, so a very short drag is a tap whatever it overlaps.
       d.ghost.remove();
       render();
       tapped(press);
