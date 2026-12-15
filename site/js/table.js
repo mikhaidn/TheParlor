@@ -920,8 +920,9 @@ export function mountGame(host, o) {
     return out.sort((a, b) => order[a.kind] - order[b.kind]);
   }
   /**
-   * The hovered card and every card on top of it can go home, top first (7♦ then 8♣): the moves,
-   * else null. Checked on a copy first, so nothing moves unless the whole chain can.
+   * The hovered card and every card on top of it can safely go home, top first (7♦ then 8♣): the
+   * moves, else null. Safe is the auto-move rule, as for right-click; a card that could still be
+   * needed shows its moves like any other. Checked on a copy, so nothing moves unless all of it can.
    */
   function homeChain(loc) {
     const fz = engine.zones.foundation;
@@ -930,7 +931,7 @@ export function mountGame(host, o) {
     const out = [];
     for (let i = engine.pile(s, loc.pid).length - 1; i >= loc.index; i--) {
       const r = engine.check(s, loc.pid, i, fz + '.0');
-      if (!r.ok) return null;
+      if (!r.ok || (engine.safeHome && !engine.safeHome(s, loc.pid))) return null;
       const m = { from: loc.pid, index: i, to: r.to };
       out.push(m);
       s = engine.apply(s, m);
@@ -1018,9 +1019,11 @@ export function mountGame(host, o) {
     el.setAttribute('aria-label', t('dwell.canGo', { card: cardEl.getAttribute('aria-label') || '' }));
     // Tilt the card and everything on it up.
     const lifted = [cardEl];
-    for (let n = cardEl.nextElementSibling; n; n = n.nextElementSibling) if (n.classList.contains('pl-card')) lifted.push(n);
+    // Only a fanned pile has cards on top: a free cell's neighbours on the board are the other cells.
+    if (!cardEl.dataset.pile) for (let n = cardEl.nextElementSibling; n; n = n.nextElementSibling) if (n.classList.contains('pl-card')) lifted.push(n);
     lifted.forEach((c) => c.classList.add('pa-lifted'));
     cardEl.classList.add('pa-move-from');
+    sound('pick'); // lifting only: setting it back down is silent
     pop = { el, loc, awayAt: 0, opts, choose, cardEl, lifted };
   }
   // Hint (design M2): one brass arrow from the hinted card to where it goes, while the hint shows.
@@ -1043,6 +1046,7 @@ export function mountGame(host, o) {
   const popKey = (e) => {
     if (!pop) return;
     if (e.key === 'Escape') { closePop(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return; // Cmd+1 and the like belong to the browser
     const n = /^[1-9]$/.test(e.key) ? +e.key : 0;
     if (n && pop.opts[n - 1]) { e.preventDefault(); e.stopPropagation(); pop.choose(pop.opts[n - 1]); }
   };

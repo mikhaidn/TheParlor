@@ -711,7 +711,9 @@ async def dwell():
         await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'dwell.mode':'on','dwell.ms':300},tokens:{light:{},dark:{}},fonts:{}}))")
         await pg.goto(BASE+'lab/'); await board(pg)
         moves = lambda: pg.locator('.lab-table .pl-stat-value').nth(1).text_content()
-        c = await pg.locator('.lab-table [data-pile="tableau.0"] > .pl-card').last.bounding_box()
+        # The Lab deals at random, and an ace would go straight home: use a column that doesn't end in one.
+        col = await pg.evaluate("[...Array(8).keys()].find(i => !/^ace/i.test([...document.querySelectorAll(`.lab-table [data-pile='tableau.${i}'] > .pl-card`)].pop().getAttribute('aria-label') || ''))")
+        c = await pg.locator(f'.lab-table [data-pile="tableau.{col}"] > .pl-card').last.bounding_box()
         await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_timeout(500)
         opts = await pg.locator('.pa-moves .pa-move-target').all_text_contents()
         o = await pg.locator('.pa-moves .pa-move-target').first.bounding_box()
@@ -738,20 +740,46 @@ async def dwell():
         mk = await moves()
         print('click key: popup before Space', before, '| moves after Space on a choice', mk)
         assert before == 0 and int(mk) >= 1
-        # Straight home: resting on a card that can go home with the card on it (2♠ under 4♣, deal 1)
-        # sends both, no popup; one Undo brings both back.
-        save = await pg.evaluate("""async () => {
+        # Positions from solved games: a column whose top two cards can both safely go home, a card that
+        # could go home but isn't safe to send, and two or more free cells in use.
+        found = await pg.evaluate("""async () => {
           const { createEngine } = await import('../js/engine.js');
           const e = createEngine(window.Parlor, 'parlor.rules.freecell');
-          const sol = (await (await fetch('../../tests/fixtures/solutions.json')).json()).solutions['parlor.rules.freecell:1'];
-          let s = e.initial(1), moves = [];
-          for (const m of (sol.moves || sol).slice(0, 21)) { moves.push({ from: m.from, index: m.index, to: m.to }); s = e.apply(s, m);
-            for (let a = e.nextAuto(s, 'safe'); a; a = e.nextAuto(s, 'safe')) { moves.push(a); s = e.apply(s, a); } }
-          return JSON.stringify({ v: 1, rulesId: 'parlor.rules.freecell', deal: 1, moves, undos: 0, elapsed: 1000, won: false });
+          const all = (await (await fetch('../../tests/fixtures/solutions.json')).json()).solutions;
+          const out = {};
+          for (const key of Object.keys(all).filter((k) => all[k].moves && /^parlor\\.rules\\.freecell:\\d+$/.test(k))) {
+            const deal = +key.split(':')[1]; let s = e.initial(deal); const moves = [];
+            const save = () => JSON.stringify({ v: 1, rulesId: 'parlor.rules.freecell', deal, moves, undos: 0, elapsed: 1000, won: false });
+            for (const m of all[key].moves) {
+              moves.push({ from: m.from, index: m.index, to: m.to }); s = e.apply(s, m);
+              // Before the auto-moves: two cards on one column that are both safe to send home.
+              if (!out.chain) for (const pid of e.allPiles(s)) {
+                const n = e.pile(s, pid).length;
+                if (!pid.startsWith('tableau') || n < 3 || !e.safeHome(s, pid)) continue;
+                const s2 = e.apply(s, { from: pid, index: n - 1, to: e.check(s, pid, n - 1, 'foundation.0').to });
+                if (e.safeHome(s2, pid)) { out.chain = { pid, save: save() }; break; }
+              }
+              for (let a = e.nextAuto(s, 'safe'); a; a = e.nextAuto(s, 'safe')) { moves.push(a); s = e.apply(s, a); }
+              if (e.isWon(s)) break;
+              if (!out.unsafe) for (const pid of e.allPiles(s)) {
+                const n = e.pile(s, pid).length;
+                if (pid.startsWith('tableau') && n && e.check(s, pid, n - 1, 'foundation.0').ok && !e.safeHome(s, pid)) { out.unsafe = { pid, save: save() }; break; }
+              }
+              if (!out.cells) { const full = [0, 1, 2, 3].filter((c) => e.pile(s, 'cell.' + c).length);
+                const pid = 'cell.' + full[0];
+                if (full.length >= 2 && !e.check(s, pid, 0, 'foundation.0').ok && e.legalMoves(s).some((m) => m.from === pid)) out.cells = { pid, full: full.length, save: save() }; }
+            }
+          }
+          return out;
         }""")
+        assert {'chain', 'unsafe', 'cells'} <= set(found), found.keys()
+        # Straight home: resting on a card that can safely go home with the card on it sends both, no
+        # popup; one Undo brings both back. (Auto-moves off, or they'd have gone already.)
+        save = found['chain']['save']
+        await pg.evaluate("import('../js/boot.js').then(b => { const s = b.getSettings(); b.setSettings({ ...s, play: { ...s.play, autoMove: 'off' } }); })")
         await pg.evaluate("(s) => { localStorage.setItem('parlor.game.freecell', s); localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:true,v:{'dwell.mode':'on','dwell.ms':300},tokens:{light:{},dark:{}},fonts:{}})); }", save)
         await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)
-        col = pg.locator('[data-pile="tableau.0"] > .pl-card')
+        col = pg.locator(f'[data-pile="{found["chain"]["pid"]}"] > .pl-card')
         h0 = await col.count()
         c = await col.nth(h0 - 2).bounding_box()
         await pg.mouse.move(c['x'] + 20, c['y'] + 10, steps=3); await pg.wait_for_timeout(500); await settled(pg)
@@ -760,6 +788,28 @@ async def dwell():
         h2 = await col.count()
         print('dwell home chain: popup', popup, '| column', h0, '→', h1, '| after one Undo', h2)
         assert popup == 0 and h1 == h0 - 2 and h2 == h0
+        await pg.evaluate("import('../js/boot.js').then(b => { const s = b.getSettings(); b.setSettings({ ...s, play: { ...s.play, autoMove: 'safe' } }); })")
+        # A card that can go home but isn't safe to send shows its moves instead; nothing goes by itself.
+        # And a card in a free cell tilts alone, not with the other cells.
+        await pg.goto(BASE+'404.html')
+        await pg.evaluate("(s) => localStorage.setItem('parlor.game.freecell', s)", found['unsafe']['save'])
+        await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)
+        u0 = await pg.locator('.pl-stat-value').nth(1).text_content()
+        c = await pg.locator(f'[data-pile="{found["unsafe"]["pid"]}"] > .pl-card').last.bounding_box()
+        await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_selector('.pa-moves.is-choices', timeout=2000)
+        labels = await pg.locator('.pa-move-target').evaluate_all("els => els.map(e => e.getAttribute('aria-label'))")
+        u1 = await pg.locator('.pl-stat-value').nth(1).text_content()
+        print('dwell on an unsafe home card: moves', u0, '→', u1, '| offered', labels)
+        assert u0 == u1 and any('Home' in x for x in labels)
+        await pg.goto(BASE+'404.html')
+        await pg.evaluate("(s) => localStorage.setItem('parlor.game.freecell', s)", found['cells']['save'])
+        await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)
+        c = await pg.locator(f'[data-pile="{found["cells"]["pid"]}"]').bounding_box()
+        await pg.mouse.move(c['x'] + 20, c['y'] + 12, steps=3); await pg.wait_for_selector('.pa-moves.is-choices', timeout=2000)
+        tilted = await pg.locator('.pl-card.pa-lifted').evaluate_all("els => els.map(e => e.dataset.pile)")
+        print('dwell on a free cell:', found['cells']['full'], 'cells full | tilted', tilted)
+        assert tilted == [found['cells']['pid']]
+        await pg.goto(BASE+'404.html')
         await pg.evaluate("localStorage.removeItem('parlor.game.freecell')")
         # The on-screen trackpad's cursor hovers too: rest it on a card and the moves pop up.
         await pg.evaluate("localStorage.setItem('parlor.lab.v1', JSON.stringify({on:true,apply:false,v:{'dwell.mode':'on','dwell.ms':300,'trackpad.mode':'on'},tokens:{light:{},dark:{}},fonts:{}}))")
@@ -787,7 +837,7 @@ async def dwell():
         # Shipped in Settings: no Lab at all. Wait and key rows show only while it's on; a real game
         # (no LAB badge) opens a card's moves after the chosen wait.
         await pg.evaluate("localStorage.removeItem('parlor.lab.v1'); localStorage.removeItem('parlor.game.freecell')")
-        await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)
+        await pg.goto(BASE+'freecell/?deal=1'); await board(pg); await pg.mouse.move(5, 5)
         await pg.get_by_role('button', name='Menu').click(); await pg.get_by_role('button', name='Settings').click()
         await section(pg, 'Controls')
         rows = lambda: pg.evaluate("['hoverWait','hoverKey'].map((k) => !document.getElementById('pl-set-play-' + k).closest('.pl-set-row').hidden)")
@@ -812,6 +862,26 @@ async def dwell():
         down = await pg.locator('.pl-card.pa-lifted').count() + await pg.locator('.pa-moves').count()
         print('tilt: cards up', lifted, '| after Esc', down)
         assert lifted >= 1 and down == 0
+        # With Sound on, the card going up plays pick; setting it down plays nothing. Then the number
+        # keys: hover shows the moves, 1 plays the first one, Cmd/Ctrl+1 stays the browser's.
+        heard = lambda: pg.evaluate("import('../js/sound.js').then(x => x.heardSounds())")
+        await pg.evaluate("import('../js/boot.js').then(b => { const s = b.getSettings(); b.setSettings({ ...s, sound: { ...s.sound, on: true } }); })")
+        await pg.mouse.move(5, 5); await pg.wait_for_timeout(100)
+        n0 = len(await heard())
+        await pg.mouse.move(c['x'] + 20, c['y'] + 12); await pg.wait_for_selector('.pa-moves.is-choices', timeout=2000)
+        up = (await heard())[n0:]
+        await pg.keyboard.press('Escape'); await pg.wait_for_timeout(100)
+        after_esc = (await heard())[n0:]
+        await pg.mouse.move(5, 5); await pg.wait_for_timeout(100)
+        await pg.mouse.move(c['x'] + 20, c['y'] + 12); await pg.wait_for_selector('.pa-moves.is-choices', timeout=2000)
+        count = lambda: pg.locator('.pl-stat-value').nth(1).text_content()
+        m0 = int(await count())
+        await pg.keyboard.press('Control+1'); await pg.wait_for_timeout(100)
+        m_ctrl = int(await count())
+        await pg.keyboard.press('1'); await settled(pg)
+        m1 = int(await count())
+        print('hover: sounds going up', up, '| after Esc', after_esc, '| moves before / Ctrl+1 / 1:', m0, m_ctrl, m1)
+        assert up == ['pick'] and after_esc == ['pick'] and m_ctrl == m0 and m1 > m0
         # Settings → Right-click a card → Show its moves: the hover popup, at once, with hover off.
         await pg.evaluate("localStorage.setItem('parlor.settings.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('parlor.settings.v1')), play: { ...JSON.parse(localStorage.getItem('parlor.settings.v1')).play, hoverClick: 'off', rightClick: 'moves' } })); localStorage.removeItem('parlor.game.freecell')")
         await pg.goto(BASE+'freecell/'); await board(pg); await pg.mouse.move(5, 5)
