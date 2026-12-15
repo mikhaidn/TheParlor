@@ -459,6 +459,7 @@ export function mountGame(host, o) {
     const board = host.querySelector('.pl-board');
     if (!board) return;
     board.style.marginTop = '';
+    clearPad(board);
     if (getSettings().appearance.tablePosition !== 'low') return;
     // The board stops above what sits under it: the bar when it's at the bottom (else the screen's
     // bottom edge), less the trackpad's smallest size when it's on (the pad grows into what's left).
@@ -472,6 +473,21 @@ export function mountGame(host, o) {
     if (offset > 0) board.style.marginTop = Math.round(offset) + 'px';
   }
   addEventListener('resize', placeBoard);
+  /**
+   * Keeps the trackpad below the lowest card. On iPhone (WebKit) the board's box doesn't always grow
+   * when a column gets longer than it was, so a long column hung over the pad. Measured from layout
+   * (offsetTop, not on-screen rects), so cards mid-animation don't count where they're flying.
+   */
+  function clearPad(board) {
+    if (!pad || !pad.isConnected) return;
+    pad.style.marginTop = '';
+    let low = 0;
+    for (const c of board.querySelectorAll('.pl-card')) {
+      if (c.offsetParent === board) low = Math.max(low, c.offsetTop + c.offsetHeight);
+    }
+    const over = board.getBoundingClientRect().top + low + 16 - pad.getBoundingClientRect().top;
+    if (over > 0.5) pad.style.marginTop = Math.ceil(over) + 'px';
+  }
 
   /**
    * TriPeaks and Pyramid: cards overlap in peaks and a pyramid, which the design system's grid
