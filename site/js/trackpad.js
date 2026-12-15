@@ -21,7 +21,9 @@ const HOLD_MS = 160;  // the second touch held this long (or moved) becomes a dr
 /**
  * @param {HTMLElement} table  the element mountGame() drew into
  * @param {HTMLElement} pad    the element to turn into a trackpad
- * @param {() => { speed: number, tapClick: boolean }} opts  read on every gesture, so knobs apply live
+ * @param {() => { speed: number, tapClick: boolean, onFinger?: (what: 'down'|'up'|'cancel') => void }} opts
+ *   read on every gesture, so knobs apply live. onFinger hears the steering finger land and lift when it
+ *   isn't pressing (Card Toss: with a card held, that stroke is the throw).
  */
 export function attachTrackpad(table, pad, opts) {
   const cursor = document.createElement('div');
@@ -89,6 +91,7 @@ export function attachTrackpad(table, pad, opts) {
         second = { dragging: false, hold: setTimeout(() => { if (second && !second.dragging) { second.dragging = true; press(); } }, HOLD_MS) };
       }
       place();
+      if (!second) opts().onFinger?.('down');
       return;
     }
     if (second) { clearTimeout(second.hold); second = null; }
@@ -100,6 +103,7 @@ export function attachTrackpad(table, pad, opts) {
   // and a sheet (win screen, menu) can open over the pad while a finger is still down.
   function forget() {
     fingers.clear(); lead = null;
+    opts().onFinger?.('cancel');
     if (second) { clearTimeout(second.hold); second = null; }
     release();
   }
@@ -124,6 +128,7 @@ export function attachTrackpad(table, pad, opts) {
       // One finger alone, a quick tap that barely moved: a click, if the knob allows it.
       const quick = performance.now() - f.t < 220 && f.moved < 8;
       lead = fingers.size ? fingers.keys().next().value : null;
+      if (!second && !pressed) opts().onFinger?.(e.type === 'pointerup' ? 'up' : 'cancel');
       if (second) {
         clearTimeout(second.hold);
         const dragging = second.dragging; second = null;
