@@ -25,7 +25,9 @@ const HOLD_MS = 160;  // the second touch held this long (or moved) becomes a dr
  *   read on every gesture, so knobs apply live. onFinger hears the steering finger land and lift when it
  *   isn't pressing (Card Toss: with a card held, that stroke is the throw).
  */
+/** pad: the pad element, or several (a phone on its side has one each side of the cards); they all steer one cursor. */
 export function attachTrackpad(table, pad, opts) {
+  const pads = [].concat(pad);
   const cursor = document.createElement('div');
   cursor.className = 'pa-cursor';
   cursor.setAttribute('aria-hidden', 'true');
@@ -74,14 +76,14 @@ export function attachTrackpad(table, pad, opts) {
     if (b) b.click();
   };
 
-  pad.addEventListener('pointerdown', (e) => {
+  const down = (e) => {
     if (e.target.closest && e.target.closest('.pa-pad-btns')) return; // the pad's thumb buttons are plain buttons
     e.preventDefault();
     // The first finger on the screen (isPrimary) means every earlier finger has lifted, even if its
     // lift never reached the pad. Forget them, or the pad would treat this finger as a second one
     // and stop steering for good (seen on iPhone after a win or a new game).
     if (e.isPrimary && fingers.size) forget();
-    try { pad.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 });
     if (lead == null) {
       lead = e.pointerId;
@@ -97,7 +99,7 @@ export function attachTrackpad(table, pad, opts) {
     if (second) { clearTimeout(second.hold); second = null; }
     // A second finger: the mouse button goes down (a quick lift makes it a click, holding drags).
     press();
-  });
+  };
   // Moves and lifts are heard on the whole window, not just the pad: a game re-renders the table on
   // every move, which takes the pad out of the page for a moment and can lose its pointer capture,
   // and a sheet (win screen, menu) can open over the pad while a finger is still down.
@@ -144,13 +146,17 @@ export function attachTrackpad(table, pad, opts) {
   addEventListener('pointermove', onMove, { capture: true, passive: false });
   addEventListener('pointerup', lift, true);
   addEventListener('pointercancel', lift, true);
-  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+  const noMenu = (e) => e.preventDefault();
   // Some browsers (e-ink readers' especially) ignore touch-action and take a finger sliding down the
   // pad as pull-to-refresh. Cancelling the touch itself is the older, stronger way to keep it; the
   // pad still hears pointer events. The thumb buttons keep their own touches so they still click.
   const hold = (e) => { if (e.cancelable && !(e.target.closest && e.target.closest('.pa-pad-btns'))) e.preventDefault(); };
-  pad.addEventListener('touchstart', hold, { passive: false });
-  pad.addEventListener('touchmove', hold, { passive: false });
+  for (const p of pads) {
+    p.addEventListener('pointerdown', down);
+    p.addEventListener('contextmenu', noMenu);
+    p.addEventListener('touchstart', hold, { passive: false });
+    p.addEventListener('touchmove', hold, { passive: false });
+  }
   addEventListener('resize', place);
   addEventListener('scroll', place, { passive: true });
   requestAnimationFrame(place);
@@ -163,6 +169,8 @@ export function attachTrackpad(table, pad, opts) {
       clearTimeout(pendingClick); cursor.remove();
       removeEventListener('resize', place); removeEventListener('scroll', place);
       removeEventListener('pointermove', onMove, { capture: true }); removeEventListener('pointerup', lift, true); removeEventListener('pointercancel', lift, true);
+      // The pads outlive the trackpad (the game keeps them while Trackpad is off), so turning it back on mustn't double their listeners.
+      for (const p of pads) { p.removeEventListener('pointerdown', down); p.removeEventListener('contextmenu', noMenu); p.removeEventListener('touchstart', hold); p.removeEventListener('touchmove', hold); }
     },
   };
 }

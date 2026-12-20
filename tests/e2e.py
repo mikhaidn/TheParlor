@@ -1195,9 +1195,9 @@ async def settingsnav():
         # The quick switch: Trackpad on → the pad holds the game's buttons, the bar keeps title and stats.
         await pg.locator('.pa-set-home .pa-quick-row', has_text='Trackpad').get_by_role('switch').click()
         await pg.keyboard.press('Escape'); await pg.wait_for_selector('.pl-scrim', state='detached')
-        pad = await pg.locator('.pa-trackpad .pa-pad-btn').all_text_contents()
+        pad = await pg.locator('.pa-trackpad .pa-pad-btn:visible').all_text_contents()
         bar = await pg.locator('.pl-bar-actions').is_visible()
-        await pg.locator('.pa-pad-btn', has_text='Menu').click()
+        await pg.locator('.pa-pad-btn:visible', has_text='Menu').click()
         menu = await pg.locator('.pl-sheet-title').text_content()
         print('trackpad controller: pad buttons', pad, '| bar buttons showing', bar, '| pad Menu opens', menu)
         assert pad == ['Undo', 'Restart', 'Hint', 'Menu'] and not bar and menu == 'Menu'
@@ -1223,6 +1223,24 @@ async def settingsnav():
             print('sideways', vw, '| plain', plain, '| easy to read', easy, '| left-handed rail', left['side'])
             assert plain['fits'] and plain['side'] == 'right' and plain['w'] >= 48
             assert easy['fits'] and easy['large'] and left['side'] == 'left'
+            # Trackpad on: a pad each side of the cards, one cursor. Undo/Restart left, Hint/Menu right;
+            # a finger on the right pad moves the cursor; its Menu opens the menu.
+            await lp.evaluate("import('../js/boot.js').then(m => { const s = m.getSettings(); m.setSettings({ ...s, play: { ...s.play, leftHanded: false, trackpad: true } }); })")
+            await lp.wait_for_timeout(100); await lp.reload(); await board(lp); await settled(lp)
+            split = await lp.evaluate("""() => { const R = (s) => document.querySelector(s).getBoundingClientRect(), b = R('.pl-board'), l = R('.pa-trackpad:not(.pa-pad-side)'), r = R('.pa-pad-side');
+              const vis = (s) => [...document.querySelectorAll(s + ' .pa-pad-btn')].filter((x) => x.offsetParent).map((x) => x.textContent);
+              return { sides: l.right <= b.left && r.left >= b.right, left: vis('.pa-trackpad:not(.pa-pad-side)'), right: vis('.pa-pad-side') }; }""")
+            fit = await lp.evaluate(fit_js)
+            cur = lambda: lp.evaluate("document.querySelector('.pa-cursor').style.transform")
+            c0 = await cur(); rp = await lp.locator('.pa-pad-side').bounding_box()
+            await lp.mouse.move(rp['x'] + rp['width'] / 2, rp['y'] + 30); await lp.mouse.down()
+            await lp.mouse.move(rp['x'] + rp['width'] / 2 - 30, rp['y'] + 60, steps=4); await lp.mouse.up()
+            c1 = await cur()
+            await lp.locator('.pa-pad-side .pa-pad-btn', has_text='Menu').click()
+            opened = await lp.locator('.pl-sheet-title').text_content()
+            print('sideways trackpad', vw, split, '| fits', fit['fits'], fit['w'], '| right pad steers', c0 != c1, '| its Menu opens', opened)
+            assert split == {'sides': True, 'left': ['Undo', 'Restart'], 'right': ['Hint', 'Menu']} or split == {'sides': True, 'left': ['Undo'], 'right': ['Hint', 'Menu']}
+            assert fit['fits'] and c0 != c1 and opened == 'Menu'
             await lp.context.close()
         print('errors', errs); assert not errs
         await b.close()
