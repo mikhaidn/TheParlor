@@ -11,7 +11,7 @@ import { getSettings, setSettings, THEMES } from './boot.js';
 import { t } from './strings.js';
 
 const SECTIONS = [
-  ['look', ['appearance.theme', 'appearance.ink', 'appearance.cardSize', 'appearance.cardStyle', 'appearance.fourColor', 'appearance.rankColors', 'appearance.reduceMotion', 'appearance.winAnimation']],
+  ['look', ['appearance.theme', 'appearance.ink', 'appearance.cardSize', 'appearance.easyRead', 'appearance.cardStyle', 'appearance.fourColor', 'appearance.rankColors', 'appearance.reduceMotion', 'appearance.winAnimation']],
   ['controls', ['play.input', 'play.trackpad', 'play.hoverClick', 'play.hoverWait', 'play.hoverKey', 'play.rightClick', 'play.leftHanded']],
   ['where', ['appearance.tablePosition', 'appearance.barPosition']],
   ['help', ['play.hints', 'play.nextCards', 'play.autoMove', 'play.confirmNewGame', 'play.showTimer', 'play.showMoves']],
@@ -130,7 +130,7 @@ export function organise(panel, { themes, extra = [] }) {
     const quick = el('div', 'pa-question');
     quick.appendChild(el('h3', 'pl-h3', t('settingsNav.quick')));
     for (const [key, label, on, set] of [
-      ['appearance.cardStyle', 'easy', s.appearance.cardStyle === 'large-index', (v) => drive(panel, 'appearance.cardStyle', v ? 'large-index' : 'classic')],
+      ['appearance.easyRead', 'easy', !!s.appearance.easyRead, (v) => drive(panel, 'appearance.easyRead', v)],
       ['play.trackpad', 'trackpad', !!s.play.trackpad, (v) => drive(panel, 'play.trackpad', v)],
       ['appearance.tablePosition', 'low', s.appearance.tablePosition === 'low', (v) => drive(panel, 'appearance.tablePosition', v ? 'low' : 'top')],
       ['sound.on', 'sound', !!(s.sound && s.sound.on), (v) => drive(panel, 'sound.on', v)],

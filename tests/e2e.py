@@ -1190,7 +1190,7 @@ async def settingsnav():
         ink_off = await pg.evaluate("document.documentElement.hasAttribute('data-ink')")
         print('settings: e-ink mode', ink, 'off again', not ink_off)
         assert ink == [True, '#ffffff', True, True] and not ink_off
-        assert len(ids) == 30 and placed and after_q == ['low', True, True, 'safe'] and 'Lying down' in pressed and 'Hints + next cards' in pressed
+        assert len(ids) == 31 and placed and after_q == ['low', True, True, 'safe'] and 'Lying down' in pressed and 'Hints + next cards' in pressed
         assert all(n > 0 for n in pages.values())
         # The quick switch: Trackpad on → the pad holds the game's buttons, the bar keeps title and stats.
         await pg.locator('.pa-set-home .pa-quick-row', has_text='Trackpad').get_by_role('switch').click()
@@ -1311,7 +1311,37 @@ async def toss():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens, 'create': create, 'settingsnav': settingsnav, 'toss': toss}
+async def home():
+    # Home → Edit: tap tiles to hide them (FreeCell only), Move up / Move down, kept across a reload,
+    # Put back as it was restores the sections.
+    async with async_playwright() as p:
+        b = await (p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch())
+        pg = await new_page(await new_ctx(b, {'width':390,'height':844})); errs=[]
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE); await pg.wait_for_selector('.pl-tile')
+        titles = lambda: pg.locator('.pl-tile-title').all_text_contents()
+        tile = lambda name: pg.locator('.pl-tile', has=pg.locator('.pl-tile-title', has_text=name)).first
+        start = await titles()
+        await pg.get_by_role('button', name='Edit').click()
+        for name in [n for n in start if n != 'FreeCell']: await tile(name).click()
+        badges = await pg.locator('.pl-tile-badge').all_text_contents()
+        await pg.get_by_role('button', name='Done').click()
+        only = await titles()
+        sections = await pg.evaluate("[...document.querySelectorAll('main section')].filter(s => !s.hidden).length")
+        await pg.reload(); await pg.wait_for_selector('.pl-tile'); kept = await titles()
+        await pg.get_by_role('button', name='Edit').click()
+        await tile('Daily').click(); await pg.get_by_role('button', name='Move Daily down').click()
+        await pg.get_by_role('button', name='Done').click(); moved = await titles()
+        await pg.get_by_role('button', name='Edit').click(); await pg.get_by_role('button', name='Put back as it was').click()
+        await pg.get_by_role('button', name='Done').click()
+        back = await titles(); heads = await pg.locator('main section:not([hidden]) h2:not([hidden])').all_text_contents()
+        print('home: hidden all but FreeCell', only, '| sections', sections, '| after reload', kept, '| Daily moved down', moved, '| put back', len(back), heads)
+        assert only == ['FreeCell'] and sections == 1 and kept == ['FreeCell'] and badges.count('Shown') == 1
+        assert moved == ['FreeCell', 'Daily'] and back == start and heads == ['Today', 'Games', 'Make your own']
+        print('errors', errs); assert not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens, 'create': create, 'settingsnav': settingsnav, 'toss': toss, 'home': home}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)

@@ -1,7 +1,7 @@
 import { boot, P } from './boot.js';
 import { onPWAChange, promptInstall, applyUpdate } from './pwa.js';
 import { openSettings } from './table.js';
-import { read, write, formatTime } from './store.js';
+import { read, write, remove, formatTime } from './store.js';
 import { dailyNumber, summary } from './daily.js';
 import { t, tp } from './strings.js';
 import { userPacks, onPacksChange } from './packs.js';
@@ -56,43 +56,6 @@ function tossGlyph() {
   ];
 }
 
-function renderTiles() {
-  const today = dailyNumber();
-  const sum = summary(today);
-  const fc = read('parlor.stats.freecell', null);
-  const saved = read('parlor.game.freecell', null);
-
-  document.getElementById('today').replaceChildren(
-    P.GameTile({
-      game: 'freecell', title: t('launcher.dailyTitle'),
-      meta: t('launcher.dailyMeta', { n: today, status: sum.today ? t('launcher.dailySolved', { time: formatTime(sum.today.time) }) : sum.streak ? t('launcher.dailyStreak', { count: sum.streak }) : t('launcher.dailyNew') }),
-      badge: sum.today ? t('launcher.badgeDone') : t('launcher.badgeNew'),
-      onClick: go('daily/'),
-    }),
-  );
-
-  const games = [
-    { game: 'freecell', meta: saved && saved.moves?.length && !saved.won ? t('launcher.freecellResume', { deal: saved.deal }) : fc?.won ? t('launcher.freecellStats', { won: fc.won, best: formatTime(fc.best) }) : t('launcher.freecellMeta'), href: 'freecell/' },
-    { game: 'freecell', title: t('launcher.bakersTitle'), meta: t('launcher.bakersMeta'), href: 'freecell/?rules=parlor.rules.bakers-game' },
-    solitaireTile('klondike'),
-    solitaireTile('spider'),
-    solitaireTile('pyramid'),
-    solitaireTile('tripeaks'),
-    { game: 'freecell', title: t('games.toss'), meta: tossMeta(), href: 'toss/', art: tossGlyph },
-    { game: 'hearts', meta: t('common.comingSoon') },
-  ];
-  const grid = document.getElementById('games');
-  grid.replaceChildren();
-  for (const g of games) {
-    const tile = P.GameTile({ game: g.game, title: g.title, meta: g.meta, onClick: g.href ? go(g.href) : undefined });
-    if (g.art) tile.querySelector('.pl-glyph')?.replaceChildren(...g.art());
-    if (!g.href) { tile.setAttribute('aria-disabled', 'true'); tile.tabIndex = -1; }
-    grid.append(tile);
-  }
-}
-renderTiles();
-addEventListener('parlor:stats-changed', renderTiles);
-
 // Workshop (create/): its own tile, not a corner of Settings → Look. Card editor first; Sound Studio one tap in.
 function workshopTile() {
   const packs = userPacks().length;
@@ -112,9 +75,123 @@ function workshopGlyph() {
   [14, 24, 34, 22, 12].forEach((h, i) => rect(74 + i * 8, 40 - h / 2, 5, h, 'g-back', 2));
   return out;
 }
-function renderMake() { document.getElementById('make')?.replaceChildren(workshopTile()); }
-renderMake();
-onPacksChange(renderMake);
+// Home you can arrange (Edit, next to Settings): tap a tile to show or hide it, Move up / Move down to
+// reorder. Stored on this device as { order, hidden } (parlor.home.v1); games added later join at the
+// end, shown. Until it's changed, Home keeps its sections (Today, Games, Make your own); once arranged it
+// is one list in the chosen order. Put back as it was forgets the arrangement.
+const HOME_KEY = 'parlor.home.v1';
+const DEFAULT_ORDER = ['daily', 'freecell', 'bakers', 'klondike', 'spider', 'pyramid', 'tripeaks', 'toss', 'hearts', 'workshop'];
+const SECTION = { daily: 'today', workshop: 'make' }; // the rest are Games
+function homeConfig() {
+  const saved = read(HOME_KEY, null);
+  const known = (saved?.order || []).filter((id) => DEFAULT_ORDER.includes(id));
+  return {
+    custom: !!saved,
+    order: known.concat(DEFAULT_ORDER.filter((id) => !known.includes(id))),
+    hidden: new Set((saved?.hidden || []).filter((id) => DEFAULT_ORDER.includes(id))),
+  };
+}
+function saveHome(cfg) { write(HOME_KEY, { order: cfg.order, hidden: [...cfg.hidden] }); }
+let editing = false;
+
+/** Every tile Home can show: id → what GameTile needs (href null = not playable yet). */
+function tileSpecs() {
+  const today = dailyNumber();
+  const sum = summary(today);
+  const fc = read('parlor.stats.freecell', null);
+  const saved = read('parlor.game.freecell', null);
+  const packs = userPacks().length;
+  return {
+    daily: {
+      game: 'freecell', title: t('launcher.dailyTitle'), href: 'daily/',
+      meta: t('launcher.dailyMeta', { n: today, status: sum.today ? t('launcher.dailySolved', { time: formatTime(sum.today.time) }) : sum.streak ? t('launcher.dailyStreak', { count: sum.streak }) : t('launcher.dailyNew') }),
+      badge: sum.today ? t('launcher.badgeDone') : t('launcher.badgeNew'),
+    },
+    freecell: { game: 'freecell', meta: saved && saved.moves?.length && !saved.won ? t('launcher.freecellResume', { deal: saved.deal }) : fc?.won ? t('launcher.freecellStats', { won: fc.won, best: formatTime(fc.best) }) : t('launcher.freecellMeta'), href: 'freecell/' },
+    bakers: { game: 'freecell', title: t('launcher.bakersTitle'), meta: t('launcher.bakersMeta'), href: 'freecell/?rules=parlor.rules.bakers-game' },
+    klondike: solitaireTile('klondike'),
+    spider: solitaireTile('spider'),
+    pyramid: solitaireTile('pyramid'),
+    tripeaks: solitaireTile('tripeaks'),
+    toss: { game: 'freecell', title: t('games.toss'), meta: tossMeta(), href: 'toss/', art: tossGlyph },
+    hearts: { game: 'hearts', meta: t('common.comingSoon'), href: null },
+    workshop: { game: 'freecell', title: t('launcher.workshopTitle'), meta: packs ? tp('launcher.workshopMine', packs) : t('launcher.workshopMeta'), href: 'create/', art: workshopGlyph, cls: 'pa-tile-workshop' },
+  };
+}
+
+function toggleShown(id) {
+  const cfg = homeConfig();
+  if (cfg.hidden.has(id)) cfg.hidden.delete(id); else cfg.hidden.add(id);
+  saveHome(cfg); renderHome(`[data-home="${id}"] .pl-tile, [data-home="${id}"].pl-tile`);
+}
+function move(id, by) {
+  const cfg = homeConfig();
+  const i = cfg.order.indexOf(id), j = i + by;
+  if (j < 0 || j >= cfg.order.length) return;
+  [cfg.order[i], cfg.order[j]] = [cfg.order[j], cfg.order[i]];
+  saveHome(cfg); renderHome(`[data-home="${id}"] .pa-edit-${by < 0 ? 'up' : 'down'}:not([disabled]), [data-home="${id}"] .pl-tile`);
+}
+
+function makeTile(id, spec, cfg) {
+  const off = cfg.hidden.has(id);
+  const tile = P.GameTile({
+    game: spec.game, title: spec.title, meta: spec.meta,
+    badge: editing ? t(off ? 'launcher.edit.hidden' : 'launcher.edit.shown') : spec.badge,
+    onClick: editing ? () => toggleShown(id) : spec.href ? go(spec.href) : undefined,
+  });
+  if (spec.art) tile.querySelector('.pl-glyph')?.replaceChildren(...spec.art());
+  const title = tile.querySelector('.pl-tile-title')?.textContent || id; // the design system names its own games
+  if (spec.cls) tile.classList.add(spec.cls);
+  if (editing) {
+    tile.setAttribute('aria-pressed', String(!off));
+    tile.setAttribute('aria-label', t(off ? 'launcher.edit.showLabel' : 'launcher.edit.hideLabel', { game: title }));
+    tile.classList.toggle('pa-tile-hidden', off);
+  } else if (!spec.href) { tile.setAttribute('aria-disabled', 'true'); tile.tabIndex = -1; }
+  if (!editing) { tile.dataset.home = id; return tile; }
+  // While editing, each tile carries Move up / Move down under it.
+  const item = document.createElement('div');
+  item.className = 'pa-edit-item'; item.dataset.home = id;
+  const moves = document.createElement('div'); moves.className = 'pa-edit-moves';
+  const at = cfg.order.indexOf(id);
+  for (const [dir, by] of [['up', -1], ['down', 1]]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pa-btn pa-btn-outline pa-edit-' + dir;
+    b.textContent = t('launcher.edit.' + dir);
+    b.setAttribute('aria-label', t('launcher.edit.' + dir + 'Label', { game: title }));
+    b.disabled = by < 0 ? at === 0 : at === cfg.order.length - 1;
+    b.addEventListener('click', () => move(id, by));
+    moves.appendChild(b);
+  }
+  item.append(tile, moves);
+  return item;
+}
+
+/** Draw Home. focusSel: what to put the focus back on after a change made while editing. */
+function renderHome(focusSel) {
+  const cfg = homeConfig();
+  const specs = tileSpecs();
+  const grids = { today: document.getElementById('today'), games: document.getElementById('games'), make: document.getElementById('make') };
+  Object.values(grids).forEach((g) => g.replaceChildren());
+  const ids = cfg.order.filter((id) => editing || !cfg.hidden.has(id));
+  const arranged = cfg.custom || editing;
+  for (const id of ids) grids[arranged ? 'games' : (SECTION[id] || 'games')].append(makeTile(id, specs[id], cfg));
+  // Arranged: one list, no section titles. Sections with nothing left in them go.
+  for (const [k, g] of Object.entries(grids)) g.closest('section').hidden = !g.children.length;
+  document.getElementById('games-h').hidden = arranged;
+  document.getElementById('home-empty').hidden = !!ids.length;
+  document.getElementById('edit-bar').hidden = !editing;
+  document.getElementById('edit-reset').hidden = !cfg.custom;
+  document.getElementById('edit-home').hidden = editing;
+  document.querySelector('.pa-page').classList.toggle('pa-editing', editing);
+  if (focusSel) document.querySelector(focusSel)?.focus();
+}
+function setEditing(on) { editing = on; renderHome(on ? '#edit-done' : '#edit-home'); }
+renderHome();
+addEventListener('parlor:stats-changed', () => renderHome());
+onPacksChange(() => renderHome());
+document.getElementById('edit-home').addEventListener('click', () => setEditing(true));
+document.getElementById('edit-done').addEventListener('click', () => setEditing(false));
+document.getElementById('edit-reset').addEventListener('click', () => { remove(HOME_KEY); renderHome('#edit-done'); });
 
 document.getElementById('settings').addEventListener('click', () => openSettings());
 

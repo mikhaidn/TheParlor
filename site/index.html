@@ -28,6 +28,7 @@
     </a>
     <div class="pa-head-actions">
       <button class="pa-icon-link" id="install" type="button" data-copy="launcher.install" hidden>Install app</button>
+      <button class="pa-icon-link" id="edit-home" type="button" data-copy="launcher.edit.open">Edit</button>
       <button class="pa-icon-link" id="settings" type="button" data-copy="common.settings">Settings</button>
     </div>
   </header>
@@ -40,6 +41,15 @@
     <span data-copy="launcher.iosHint">Add Parlor to your Home Screen: Share → Add to Home Screen.</span>
     <button class="pa-icon-link" id="ios-dismiss" type="button" data-copy="launcher.iosDismiss">Got it</button>
   </div>
+
+  <div class="pa-banner pa-edit-bar" id="edit-bar" hidden>
+    <span data-copy="launcher.edit.help">Tap a game to show or hide it. Move it up or down to change the order.</span>
+    <span class="pa-edit-actions">
+      <button class="pa-icon-link" id="edit-reset" type="button" data-copy="launcher.edit.reset" hidden>Put back as it was</button>
+      <button class="pa-btn pa-btn-primary" id="edit-done" type="button" data-copy="launcher.edit.done">Done</button>
+    </span>
+  </div>
+  <p class="pa-home-empty" id="home-empty" hidden data-copy="launcher.edit.empty">Nothing is shown here. Tap Edit to bring games back.</p>
 
   <section aria-labelledby="today-h">
     <h2 class="pa-section-title" id="today-h" data-copy="launcher.today">Today</h2>

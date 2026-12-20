@@ -719,3 +719,22 @@ html[data-ink] .pa-toss-dots .is-out { background: #fff; border-style: dashed; }
   /* Settings → Left-handed layout puts the rail on the left too. */
   html[data-bar][data-hand="left"] .pa-game > .pl-fc > .pl-bar { order: -1; }
 }
+
+/* Home, Edit (launcher.js): tiles you can hide and reorder. A hidden tile stays in the list while editing,
+   faded with a dashed edge; Move up / Move down sit under each tile. */
+.pa-edit-bar { flex-wrap: wrap; gap: 12px; position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 5; }
+.pa-edit-actions { display: flex; gap: 12px; align-items: center; margin-left: auto; }
+.pa-edit-item { display: flex; flex-direction: column; gap: 8px; }
+.pa-edit-moves { display: flex; gap: 8px; }
+.pa-edit-moves .pa-btn { flex: 1; min-height: 48px; }
+.pa-edit-moves .pa-btn:disabled { opacity: .4; }
+.pa-tile-hidden { opacity: .5; outline: 2px dashed var(--line, currentColor); outline-offset: -2px; }
+.pa-home-empty { text-align: center; color: var(--ink-muted, inherit); padding: 32px 16px; }
+
+/* Easy to read (boot.js → EASY): over the design system's Large index, rank and suit fill the card's top
+   strip (rank 0.56 of the card's width, Large index 0.4), so the fan opens to 0.66 to show them. */
+html[data-easy] .pl-corner { left: calc(var(--pl-w) * 0.04); right: calc(var(--pl-w) * 0.04); top: calc(var(--pl-w) * 0.03); height: calc(var(--pl-w) * 0.6); }
+html[data-easy] .pl-rank { font-size: calc(var(--pl-w) * 0.56); font-weight: 600; letter-spacing: -0.07em; }
+html[data-easy] .pl-corner-suit { width: calc(var(--pl-w) * 0.34); height: calc(var(--pl-w) * 0.34); }
+html[data-easy] .pl-mid { inset: calc(var(--pl-w) * 0.7) calc(var(--pl-w) * 0.2) calc(var(--pl-w) * 0.08); }
+html[data-easy] .pl-board { --card-fan: max(26px, calc(var(--card-width) * 0.66)); }

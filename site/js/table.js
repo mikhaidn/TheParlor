@@ -90,7 +90,7 @@ function para(text) { const p = document.createElement('p'); p.className = 'pl-p
 
 // fitHeight: columns of FIT_CARDS always fit; fans (share of a card's width) as the design system draws them,
 // and the least that still shows a whole corner (Large index has a bigger corner, so a bigger fan).
-const FIT_CARDS = 8, FANS = { classic: [0.36, 0.24], 'large-index': [0.5, 0.46] };
+const FIT_CARDS = 8, FANS = { classic: [0.36, 0.24], 'large-index': [0.5, 0.46], easy: [0.66, 0.62] };
 
 export function menuSheet(title, items, top = null) {
   let close;
@@ -489,7 +489,8 @@ export function mountGame(host, o) {
   function fitHeight(board) {
     board.style.removeProperty('--card-cap'); board.style.removeProperty('--card-fan');
     if (engine.free) return;
-    const [FAN, FAN_MIN] = FANS[getSettings().appearance.cardStyle] || FANS.classic;
+    const ap = getSettings().appearance;
+    const [FAN, FAN_MIN] = FANS[ap.easyRead ? 'easy' : ap.cardStyle] || FANS.classic;
     const bs = getComputedStyle(board);
     const room = innerHeight - parseFloat(getComputedStyle(board.parentElement).paddingBottom) - board.getBoundingClientRect().top;
     const cols = parseFloat(bs.getPropertyValue('--cols')) || 8, gap = parseFloat(bs.columnGap) || 4;
@@ -873,8 +874,8 @@ export function mountGame(host, o) {
     box.appendChild(h);
     const s = getSettings();
     for (const [id, on, apply] of [
-      // Easy to read = the design system's Large index corners: big rank and suit, no upside-down corner.
-      ['easy', s.appearance.cardStyle === 'large-index', (v, c) => ({ ...c, appearance: { ...c.appearance, cardStyle: v ? 'large-index' : 'classic' } })],
+      // Easy to read: the biggest card corners (boot.js → EASY).
+      ['easy', !!s.appearance.easyRead, (v, c) => ({ ...c, appearance: { ...c.appearance, easyRead: v } })],
       ['trackpad', !!s.play.trackpad, (v, c) => ({ ...c, play: { ...c.play, trackpad: v } })],
       ['low', s.appearance.tablePosition === 'low', (v, c) => ({ ...c, appearance: { ...c.appearance, tablePosition: v ? 'low' : 'top' } })],
       ['sound', !!(s.sound && s.sound.on), (v, c) => ({ ...c, sound: { ...c.sound, on: v } })],
