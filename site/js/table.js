@@ -88,6 +88,10 @@ function reasonText(r) { return (r && r.reasonKey ? t(r.reasonKey) : dsText(r &&
 function btn(label, onClick, variant = 'quiet') { return P.Button({ label, variant, onClick }); }
 function para(text) { const p = document.createElement('p'); p.className = 'pl-p'; p.textContent = text; return p; }
 
+// fitHeight: columns of FIT_CARDS always fit; fans (share of a card's width) as the design system draws them,
+// and the least that still shows a whole corner (Large index has a bigger corner, so a bigger fan).
+const FIT_CARDS = 8, FANS = { classic: [0.36, 0.24], 'large-index': [0.5, 0.46] };
+
 export function menuSheet(title, items, top = null) {
   let close;
   const list = document.createElement('div');
@@ -426,6 +430,8 @@ export function mountGame(host, o) {
       bar: { game: o.title || engine.name, deal: (o.dealLabel || t('table.dealLabel', { deal })) + (labActive() && !isLabPage() ? ' · ' + t('lab.chip') : ''), stats, actions },
     };
     const table = engine.free ? freeTable(tableProps) : P.FreeCellTable(tableProps);
+    // Redrawing swaps the whole table; on iPhone that could jump a scrolled page back to the top.
+    const keepY = scrollY;
     host.replaceChildren(table);
     localize(table);
     timeEl = null;
@@ -442,6 +448,7 @@ export function mountGame(host, o) {
     if (s.play.nextCards && engine.nextCards !== false) markNextCards(table);
     markRanks(table);
     if (focusPid) host.querySelector(`[data-pile="${focusPid}"]`)?.focus({ preventScroll: true });
+    if (scrollY !== keepY) scrollTo(0, keepY);
     markStock(table);
     syncPad(table, actions);
     placeBoard();
@@ -459,6 +466,7 @@ export function mountGame(host, o) {
     const board = host.querySelector('.pl-board');
     if (!board) return;
     board.style.marginTop = '';
+    fitHeight(board);
     clearPad(board);
     if (getSettings().appearance.tablePosition !== 'low') return;
     // The board stops above what sits under it: the bar when it's at the bottom (else the screen's
@@ -473,6 +481,31 @@ export function mountGame(host, o) {
     if (offset > 0) board.style.marginTop = Math.round(offset) + 'px';
   }
   addEventListener('resize', placeBoard);
+  /**
+   * Cards fit the screen's height as well as its width (a phone on its side): the card size is
+   * capped so a column of FIT_CARDS fits under the top row, and longer columns close up their fan
+   * (down to FAN_MIN of a card's width) before the cards get any smaller.
+   */
+  function fitHeight(board) {
+    board.style.removeProperty('--card-cap'); board.style.removeProperty('--card-fan');
+    if (engine.free) return;
+    const [FAN, FAN_MIN] = FANS[getSettings().appearance.cardStyle] || FANS.classic;
+    const bs = getComputedStyle(board);
+    const room = innerHeight - parseFloat(getComputedStyle(board.parentElement).paddingBottom) - board.getBoundingClientRect().top;
+    const cols = parseFloat(bs.getPropertyValue('--cols')) || 8, gap = parseFloat(bs.columnGap) || 4;
+    const sizeCap = parseFloat(bs.getPropertyValue('--card-cap')) || 112; // Settings → Card size
+    const cap = Math.min(sizeCap, (board.clientWidth - (cols - 1) * gap) / cols); // the board width (the page also holds the rail)
+    const piles = [...board.querySelectorAll(`[data-pile^="${engine.zones.tableau}."]`)];
+    const longest = Math.max(FIT_CARDS, ...piles.map((p) => p.querySelectorAll(':scope > .pl-card').length));
+    // Top row + the gap under it (at least 16px) + a column of n cards: 2·1.39w + max(16, 0.3w) + (n − 1)·f·w.
+    const tall = (w, f, n) => 2 * 1.39 * w + Math.max(16, 0.3 * w) + (n - 1) * f * w;
+    const widest = (f, n) => { const w = room / (3.08 + (n - 1) * f); return w * 0.3 >= 16 ? w : (room - 16) / (2.78 + (n - 1) * f); };
+    let w = Math.min(cap, widest(FAN, FIT_CARDS)), f = FAN;
+    if (tall(w, f, longest) > room) f = Math.max(FAN_MIN, (room - tall(w, 0, 1)) / ((longest - 1) * w));
+    if (tall(w, f, longest) > room) w = widest(f, longest);
+    if (w < sizeCap - 0.5) board.style.setProperty('--card-cap', Math.floor(w) + 'px');
+    if (f < FAN) board.style.setProperty('--card-fan', (f * Math.floor(w)).toFixed(1) + 'px');
+  }
   /**
    * Keeps the trackpad below the lowest card. On iPhone (WebKit) the board's box doesn't always grow
    * when a column gets longer than it was, so a long column hung over the pad. Measured from layout
@@ -840,6 +873,8 @@ export function mountGame(host, o) {
     box.appendChild(h);
     const s = getSettings();
     for (const [id, on, apply] of [
+      // Easy to read = the design system's Large index corners: big rank and suit, no upside-down corner.
+      ['easy', s.appearance.cardStyle === 'large-index', (v, c) => ({ ...c, appearance: { ...c.appearance, cardStyle: v ? 'large-index' : 'classic' } })],
       ['trackpad', !!s.play.trackpad, (v, c) => ({ ...c, play: { ...c.play, trackpad: v } })],
       ['low', s.appearance.tablePosition === 'low', (v, c) => ({ ...c, appearance: { ...c.appearance, tablePosition: v ? 'low' : 'top' } })],
       ['sound', !!(s.sound && s.sound.on), (v, c) => ({ ...c, sound: { ...c.sound, on: v } })],
