@@ -738,3 +738,11 @@ html[data-easy] .pl-rank { font-size: calc(var(--pl-w) * 0.56); font-weight: 600
 html[data-easy] .pl-corner-suit { width: calc(var(--pl-w) * 0.34); height: calc(var(--pl-w) * 0.34); }
 html[data-easy] .pl-mid { inset: calc(var(--pl-w) * 0.7) calc(var(--pl-w) * 0.2) calc(var(--pl-w) * 0.08); }
 html[data-easy] .pl-board { --card-fan: max(26px, calc(var(--card-width) * 0.66)); }
+/* …and takes all the room it can: thin edges and column gaps, 8px under the top row, a narrower rail. */
+html[data-easy] .pa-game > .pl-fc { padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); padding-bottom: max(6px, env(safe-area-inset-bottom)); gap: 8px; }
+html[data-easy] .pa-game .pl-board { --gap: 3px; row-gap: 8px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-easy] .pa-game > .pl-fc { padding-top: max(6px, env(safe-area-inset-top)); }
+  html[data-easy][data-bar] .pa-game > .pl-fc > .pl-bar { width: 112px; padding: var(--space-2) var(--space-3); }
+  html[data-easy] .pa-game > .pl-fc > .pl-bar .pl-bar-stats { gap: var(--space-3); }
+}
