@@ -746,3 +746,18 @@ html[data-easy] .pa-game .pl-board { --gap: 3px; row-gap: 8px; }
   html[data-easy][data-bar] .pa-game > .pl-fc > .pl-bar { width: 112px; padding: var(--space-2) var(--space-3); }
   html[data-easy] .pa-game > .pl-fc > .pl-bar .pl-bar-stats { gap: var(--space-3); }
 }
+.pa-pad-side { display: none; }
+/* …and with Trackpad on, the pad splits in two either side of the cards (one cursor; table.js → pad2):
+   Undo and Restart under the left thumb, Hint and Menu under the right, title and stats above the right pad.
+   Left-handed swaps the stats to the left. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pa-game.pa-pad-on > .pl-fc { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(0, 4fr) minmax(96px, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "padl board bar" "padl board padr"; align-items: stretch; }
+  html[data-hand="left"] .pa-game.pa-pad-on > .pl-fc { grid-template-areas: "bar board padr" "padl board padr"; }
+  .pa-game.pa-pad-on > .pl-fc > .pl-board { grid-area: board; align-self: start; --gap: 6px; }
+  html[data-bar] .pa-game.pa-pad-on > .pl-fc > .pl-bar { grid-area: bar; width: auto; align-self: start; }
+  .pa-game.pa-pad-on > .pl-fc > .pa-trackpad { grid-area: padl; display: flex; position: static; height: auto; min-height: 0; margin: 0; padding: 8px; }
+  .pa-game.pa-pad-on > .pl-fc > .pa-pad-side { grid-area: padr; }
+  .pa-game.pa-pad-on > .pl-fc > .pa-trackpad > span { display: none; }
+  .pa-game.pa-pad-on .pa-pad-btns { flex-direction: column; }
+  .pa-game.pa-pad-on > .pl-fc > .pa-trackpad:not(.pa-pad-side) .pa-pad-btn[data-half="r"] { display: none; }
+}
