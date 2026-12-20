@@ -90,6 +90,8 @@ function para(text) { const p = document.createElement('p'); p.className = 'pl-p
 
 // fitHeight: columns of FIT_CARDS always fit; fans (share of a card's width) as the design system draws them,
 // and the least that still shows a whole corner (Large index has a bigger corner, so a bigger fan).
+// A phone on its side: the bar is a rail and the trackpad splits either side of the cards (app.css).
+const SIDEWAYS = '(orientation: landscape) and (max-height: 500px)';
 const FIT_CARDS = 8, FANS = { classic: [0.36, 0.24], 'large-index': [0.5, 0.46] };
 
 export function menuSheet(title, items, top = null) {
@@ -272,18 +274,28 @@ export function mountGame(host, o) {
   // thumb buttons, and the bar keeps the title, time and moves. The thumb never leaves the pad.
   const padBtns = pad ? Object.assign(document.createElement('div'), { className: 'pa-pad-btns' }) : null;
   if (pad) pad.appendChild(padBtns);
+  // A phone on its side (app.css): the pad splits into one each side of the cards, steering the same
+  // cursor. The second pad only shows then; it holds the right-hand half of the buttons (Hint, Menu),
+  // and the first pad hides its own copies of them.
+  const pad2 = pad ? Object.assign(document.createElement('div'), { className: 'pa-trackpad pa-pad-side' }) : null;
+  const padBtns2 = pad ? Object.assign(document.createElement('div'), { className: 'pa-pad-btns' }) : null;
+  if (pad) { pad2.setAttribute('aria-label', t('lab.trackpad.label')); pad2.appendChild(padBtns2); }
   function syncPad(table, actions = []) {
     const on = !!pad && !!getSettings().play.trackpad;
     host.classList.toggle('pa-pad-on', on);
     if (on) {
-      padBtns.replaceChildren(...actions.map((a) => {
+      const half = Math.floor(actions.length / 2); // Undo (Restart) on the left · Hint, Menu on the right
+      const thumb = (a, i) => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'pa-pad-btn'; b.textContent = a.label; b.disabled = !!a.disabled;
+        b.dataset.half = i < half ? 'l' : 'r';
         b.addEventListener('click', (e) => { e.stopPropagation(); a.onClick(); });
         return b;
-      }));
-      table.appendChild(pad);
-      if (!trackpad) trackpad = attachTrackpad(host, pad, () => ({ speed: tune('trackpad.speed'), tapClick: tune('trackpad.click') !== 'secondOnly' }));
+      };
+      padBtns.replaceChildren(...actions.map(thumb));
+      padBtns2.replaceChildren(...actions.map(thumb).filter((b) => b.dataset.half === 'r'));
+      table.append(pad, pad2);
+      if (!trackpad) trackpad = attachTrackpad(host, [pad, pad2], () => ({ speed: tune('trackpad.speed'), tapClick: tune('trackpad.click') !== 'secondOnly' }));
     } else if (trackpad) { trackpad.destroy(); trackpad = null; }
   }
 
@@ -512,7 +524,7 @@ export function mountGame(host, o) {
    * (offsetTop, not on-screen rects), so cards mid-animation don't count where they're flying.
    */
   function clearPad(board) {
-    if (!pad || !pad.isConnected) return;
+    if (!pad || !pad.isConnected || matchMedia(SIDEWAYS).matches) return; // sideways the pads are beside the cards
     pad.style.marginTop = '';
     let low = 0;
     for (const c of board.querySelectorAll('.pl-card')) {
