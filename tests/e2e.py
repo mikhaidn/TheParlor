@@ -1182,7 +1182,7 @@ async def settingsnav():
             assert title == name, title
             await pg.get_by_role('button', name='Back to Settings').click()
         print('settings: menu quick', quick, '| rows', len(ids), '| after questions', after_q, '| picked', pressed, '| pages', pages)
-        assert quick == ['Trackpad', 'Low table', 'Sound', 'Rank colors', 'E-ink mode']
+        assert quick == ['Easy to read', 'Trackpad', 'Low table', 'Sound', 'Rank colors', 'E-ink mode']
         # E-ink mode: the Look chip turns it on → white felt, motion reduced; off again.
         await pg.locator('.pa-set-home .pa-pill', has_text='E-ink mode').click()
         ink = await pg.evaluate("[document.documentElement.hasAttribute('data-ink'), getComputedStyle(document.documentElement).getPropertyValue('--felt').trim(), document.documentElement.classList.contains('pl-reduce-motion'), document.documentElement.hasAttribute('data-ink-steps')]")
@@ -1201,6 +1201,29 @@ async def settingsnav():
         menu = await pg.locator('.pl-sheet-title').text_content()
         print('trackpad controller: pad buttons', pad, '| bar buttons showing', bar, '| pad Menu opens', menu)
         assert pad == ['Undo', 'Restart', 'Hint', 'Menu'] and not bar and menu == 'Menu'
+        # A small phone on its side: the bar is a rail beside the cards and the whole table fits the
+        # height (table.js → fitHeight). Easy to read (bigger corners, wider fan) still fits; Left-handed
+        # puts the rail on the left.
+        fit_js = """() => { const b = document.querySelector('.pl-board'), r = document.querySelector('.pl-bar').getBoundingClientRect();
+          let low = 0; for (const c of b.querySelectorAll('.pl-card')) low = Math.max(low, c.getBoundingClientRect().bottom);
+          const br = b.getBoundingClientRect(); return { w: Math.round(b.querySelector('.pl-card').getBoundingClientRect().width), fits: low <= innerHeight + 0.5,
+            side: r.left >= br.right - 0.5 ? 'right' : r.right <= br.left + 0.5 ? 'left' : 'above', large: document.documentElement.classList.contains('pl-large-index') }; }"""
+        for vw in [(667, 375), (812, 375)]:
+            lp = await new_page(await new_ctx(b, {'width': vw[0], 'height': vw[1]}))
+            lp.on('pageerror', lambda e: errs.append(str(e)))
+            await lp.goto(BASE+'freecell/?deal=1'); await board(lp); await settled(lp)
+            plain = await lp.evaluate(fit_js)
+            await lp.get_by_role('button', name='Menu').click()
+            await lp.locator('.pa-menu-quick .pa-quick-row', has_text='Easy to read').get_by_role('switch').click()
+            await lp.keyboard.press('Escape'); await lp.wait_for_selector('.pl-scrim', state='detached'); await settled(lp)
+            easy = await lp.evaluate(fit_js)
+            await lp.evaluate("import('../js/boot.js').then(m => { const s = m.getSettings(); m.setSettings({ ...s, play: { ...s.play, leftHanded: true } }); })")
+            await lp.wait_for_timeout(200)
+            left = await lp.evaluate(fit_js)
+            print('sideways', vw, '| plain', plain, '| easy to read', easy, '| left-handed rail', left['side'])
+            assert plain['fits'] and plain['side'] == 'right' and plain['w'] >= 48
+            assert easy['fits'] and easy['large'] and left['side'] == 'left'
+            await lp.context.close()
         print('errors', errs); assert not errs
         await b.close()
 

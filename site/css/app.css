@@ -707,3 +707,15 @@ html[data-ink] .pa-toss-dots .is-in { background: #000; }
 html[data-ink] .pa-toss-dots .is-out { background: #fff; border-style: dashed; }
 .pl-glyph .g-hat { fill: #17181a; stroke: var(--felt-line); stroke-width: .6; }
 .pl-glyph .g-hat-band { fill: var(--card-back); }
+
+/* A phone on its side: the game bar becomes a rail at the right edge, so the cards get the height
+   (table.js → fitHeight caps their size to it). */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pa-game > .pl-fc { flex-direction: row; align-items: flex-start; gap: var(--space-3); padding-top: max(var(--space-2), env(safe-area-inset-top)); padding-bottom: max(var(--space-2), env(safe-area-inset-bottom)); }
+  .pa-game > .pl-fc > .pl-board { flex: 1; min-width: 0; }
+  html[data-bar] .pa-game > .pl-fc > .pl-bar { order: 2; margin: 0; flex: none; width: 128px; align-self: stretch; flex-direction: column; flex-wrap: nowrap; align-items: stretch; padding: var(--space-3); gap: var(--space-3); }
+  .pa-game > .pl-fc > .pl-bar .pl-bar-stats { gap: var(--space-4); }
+  .pa-game > .pl-fc > .pl-bar .pl-bar-actions { flex-direction: column; margin: auto 0 0; width: auto; }
+  /* Settings → Left-handed layout puts the rail on the left too. */
+  html[data-bar][data-hand="left"] .pa-game > .pl-fc > .pl-bar { order: -1; }
+}

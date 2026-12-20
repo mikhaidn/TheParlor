@@ -130,6 +130,7 @@ export function organise(panel, { themes, extra = [] }) {
     const quick = el('div', 'pa-question');
     quick.appendChild(el('h3', 'pl-h3', t('settingsNav.quick')));
     for (const [key, label, on, set] of [
+      ['appearance.cardStyle', 'easy', s.appearance.cardStyle === 'large-index', (v) => drive(panel, 'appearance.cardStyle', v ? 'large-index' : 'classic')],
       ['play.trackpad', 'trackpad', !!s.play.trackpad, (v) => drive(panel, 'play.trackpad', v)],
       ['appearance.tablePosition', 'low', s.appearance.tablePosition === 'low', (v) => drive(panel, 'appearance.tablePosition', v ? 'low' : 'top')],
       ['sound.on', 'sound', !!(s.sound && s.sound.on), (v) => drive(panel, 'sound.on', v)],
