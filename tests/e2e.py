@@ -1206,7 +1206,8 @@ async def settingsnav():
         # puts the rail on the left.
         fit_js = """() => { const b = document.querySelector('.pl-board'), r = document.querySelector('.pl-bar').getBoundingClientRect();
           let low = 0; for (const c of b.querySelectorAll('.pl-card')) low = Math.max(low, c.getBoundingClientRect().bottom);
-          const br = b.getBoundingClientRect(); return { w: Math.round(b.querySelector('.pl-card').getBoundingClientRect().width), fits: low <= innerHeight + 0.5,
+          const t = [...b.querySelectorAll(':scope > [data-pile^="tableau"]')].map((x) => x.getBoundingClientRect());
+          const br = b.getBoundingClientRect(); return { w: Math.round(b.querySelector('.pl-card').getBoundingClientRect().width), gap: Math.round(t[1].left - t[0].right), fits: low <= innerHeight + 0.5,
             side: r.left >= br.right - 0.5 ? 'right' : r.right <= br.left + 0.5 ? 'left' : 'above', large: document.documentElement.classList.contains('pl-large-index') }; }"""
         for vw in [(667, 375), (812, 375)]:
             lp = await new_page(await new_ctx(b, {'width': vw[0], 'height': vw[1]}))
@@ -1222,7 +1223,8 @@ async def settingsnav():
             left = await lp.evaluate(fit_js)
             print('sideways', vw, '| plain', plain, '| easy to read', easy, '| left-handed rail', left['side'])
             assert plain['fits'] and plain['side'] == 'right' and plain['w'] >= 48
-            assert easy['fits'] and easy['large'] and left['side'] == 'left'
+            # Sideways the height sets the card size, so the columns keep their usual 12px gaps (fitHeight).
+            assert easy['fits'] and easy['large'] and easy['gap'] >= 12 and plain['gap'] >= 12 and left['side'] == 'left'
             # Trackpad on: a pad each side of the cards, one cursor. Undo/Restart left, Hint/Menu right;
             # a finger on the right pad moves the cursor; its Menu opens the menu.
             await lp.evaluate("import('../js/boot.js').then(m => { const s = m.getSettings(); m.setSettings({ ...s, play: { ...s.play, leftHanded: false, trackpad: true } }); })")
