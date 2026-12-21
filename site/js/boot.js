@@ -23,6 +23,8 @@ const INK = { key: 'ink', label: 'ink', type: 'toggle', def: false };
 // Easy to read: the biggest card corners (bigger than the design system's Large index, which it turns
 // on underneath): rank and suit fill the top of the card, cards fan further apart (app.css → html[data-easy]).
 const EASY = { key: 'easyRead', label: 'easyRead', type: 'toggle', def: false };
+// Fill the screen: spacing as shares of the screen, and the side rail on any wide screen (app.css → html[data-fill]).
+const FILL = { key: 'fillScreen', label: 'fillScreen', type: 'toggle', def: false };
 const WIN_ANIMATION = { key: 'winAnimation', label: 'winAnimation', type: 'toggle', def: true };
 // Low: the cards start mid-screen and the bar sits at the bottom (lying down, one-handed).
 const TABLE_POSITION = { key: 'tablePosition', label: 'tablePosition', type: 'choice', options: [['top', 'top'], ['low', 'low']], def: 'top' };
@@ -34,7 +36,7 @@ const HOVER_WAIT = { key: 'hoverWait', label: 'hoverWait', type: 'choice', optio
 const HOVER_KEY = { key: 'hoverKey', label: 'hoverKey', type: 'choice', options: [['space', 'space'], ['enter', 'enter'], ['f', 'f'], ['none', 'none']], def: 'space' };
 // Right-click (or two-finger click) on a card: play its best move, show its moves (the hover popup), or nothing.
 const RIGHT_CLICK = { key: 'rightClick', label: 'rightClick', type: 'choice', options: [['best', 'best'], ['moves', 'moves'], ['off', 'off']], def: 'best' };
-const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['play', TRACKPAD, 'input'], ['play', HOVER_CLICK, 'trackpad'], ['play', HOVER_WAIT, 'hoverClick'], ['play', HOVER_KEY, 'hoverWait'], ['play', RIGHT_CLICK, 'hoverKey'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', INK, 'theme'], ['appearance', EASY, 'cardStyle'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
+const ADDED_ROWS = [['play', NEXT_CARDS, 'hints'], ['play', TRACKPAD, 'input'], ['play', HOVER_CLICK, 'trackpad'], ['play', HOVER_WAIT, 'hoverClick'], ['play', HOVER_KEY, 'hoverWait'], ['play', RIGHT_CLICK, 'hoverKey'], ['appearance', TABLE_POSITION, 'cardSize'], ['appearance', BAR_POSITION, 'tablePosition'], ['appearance', FILL, 'barPosition'], ['appearance', INK, 'theme'], ['appearance', EASY, 'cardStyle'], ['appearance', RANK_COLORS, 'fourColor'], ['appearance', WIN_ANIMATION, 'reduceMotion']];
 for (const [group, row, after] of ADDED_ROWS) {
   const g = P.settings.schema.find((x) => x.id === group);
   if (g && !g.rows.some((r) => r.key === row.key)) {
@@ -102,6 +104,8 @@ function applyAll() {
   if (ink && shown.reduceMotion === 'system') shown.reduceMotion = 'on';
   if (easy) shown.cardStyle = 'large-index';
   P.settings.apply({ ...settings, appearance: shown });
+  document.documentElement.toggleAttribute('data-fill', !!settings.appearance.fillScreen);
+  applySide();
   const low = settings.appearance.tablePosition === 'low';
   document.documentElement.setAttribute('data-bar', low || settings.appearance.barPosition === 'bottom' ? 'bottom' : 'top');
   document.documentElement.setAttribute('data-table-pos', low ? 'low' : 'top');
@@ -110,6 +114,13 @@ function applyAll() {
   applyPackSounds(settings);
   requestAnimationFrame(keepOffTop);
 }
+
+// Side rail (app.css → html[data-side]): a phone on its side always; with Fill the screen, any screen wider than 3:2 (an iPad on its side runs out of width first, so it keeps the bar on top).
+const PHONE_SIDE = matchMedia('(orientation: landscape) and (max-height: 500px)'), WIDE = matchMedia('(min-aspect-ratio: 3/2)');
+function applySide() {
+  document.documentElement.toggleAttribute('data-side', PHONE_SIDE.matches || (!!settings.appearance.fillScreen && WIDE.matches));
+}
+addEventListener('resize', applySide); // before the table's own resize listener measures (boot.js loads first)
 
 // E-ink mode is for e-ink readers, and some of their browsers run pull-to-refresh themselves, which
 // no touch cancelling reaches (trackpad.js, table.js). They only offer it with the page at the very top,
@@ -151,7 +162,7 @@ export async function boot(root) {
     row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help');
     row.options = row.options.map(([v]) => [v, t(`settingsRows.${row.key}_${v}`)]);
   }
-  for (const row of [INK, EASY, RANK_COLORS, WIN_ANIMATION, TRACKPAD]) { row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help'); }
+  for (const row of [INK, EASY, FILL, RANK_COLORS, WIN_ANIMATION, TRACKPAD]) { row.label = t('settingsRows.' + row.key); row.help = t('settingsRows.' + row.key + 'Help'); }
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => P.settings.apply(settings));
 
   await Promise.all(PACKS.map(async (f) => {

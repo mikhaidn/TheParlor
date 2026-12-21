@@ -90,8 +90,6 @@ function para(text) { const p = document.createElement('p'); p.className = 'pl-p
 
 // fitHeight: columns of FIT_CARDS always fit; fans (share of a card's width) as the design system draws them,
 // and the least that still shows a whole corner (Large index has a bigger corner, so a bigger fan).
-// A phone on its side: the bar is a rail and the trackpad splits either side of the cards (app.css).
-const SIDEWAYS = '(orientation: landscape) and (max-height: 500px)';
 const FIT_CARDS = 8, FANS = { classic: [0.36, 0.24], 'large-index': [0.5, 0.46], easy: [0.66, 0.62] };
 
 export function menuSheet(title, items, top = null) {
@@ -531,7 +529,7 @@ export function mountGame(host, o) {
    * (offsetTop, not on-screen rects), so cards mid-animation don't count where they're flying.
    */
   function clearPad(board) {
-    if (!pad || !pad.isConnected || matchMedia(SIDEWAYS).matches) return; // sideways the pads are beside the cards
+    if (!pad || !pad.isConnected || document.documentElement.hasAttribute('data-side')) return; // side rail (boot.js): the pads are beside the cards
     pad.style.marginTop = '';
     let low = 0;
     for (const c of board.querySelectorAll('.pl-card')) {

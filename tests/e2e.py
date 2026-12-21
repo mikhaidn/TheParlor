@@ -1190,7 +1190,7 @@ async def settingsnav():
         ink_off = await pg.evaluate("document.documentElement.hasAttribute('data-ink')")
         print('settings: e-ink mode', ink, 'off again', not ink_off)
         assert ink == [True, '#ffffff', True, True] and not ink_off
-        assert len(ids) == 31 and placed and after_q == ['low', True, True, 'safe'] and 'Lying down' in pressed and 'Hints + next cards' in pressed
+        assert len(ids) == 32 and placed and after_q == ['low', True, True, 'safe'] and 'Lying down' in pressed and 'Hints + next cards' in pressed
         assert all(n > 0 for n in pages.values())
         # The quick switch: Trackpad on → the pad holds the game's buttons, the bar keeps title and stats.
         await pg.locator('.pa-set-home .pa-quick-row', has_text='Trackpad').get_by_role('switch').click()
@@ -1242,6 +1242,29 @@ async def settingsnav():
             assert split == {'sides': True, 'left': ['Undo', 'Restart'], 'right': ['Hint', 'Menu']} or split == {'sides': True, 'left': ['Undo'], 'right': ['Hint', 'Menu']}
             assert fit['fits'] and c0 != c1 and opened == 'Menu'
             await lp.context.close()
+        # Fill the screen: on a laptop the bar becomes the side rail and cards grow past 112px; on an iPad on
+        # its side the bar stays on top (it runs out of width first) but cards still grow; gaps never under 4px.
+        fill_js = """() => { const b = document.querySelector('.pl-board'), r = document.querySelector('.pl-bar').getBoundingClientRect();
+          let low = 0; for (const c of b.querySelectorAll('.pl-card')) low = Math.max(low, c.getBoundingClientRect().bottom);
+          return { side: document.documentElement.hasAttribute('data-side'), w: Math.round(b.querySelector('.pl-card').getBoundingClientRect().width),
+            gap: parseFloat(getComputedStyle(b).columnGap), rail: r.left >= b.getBoundingClientRect().right - 1, fits: low <= innerHeight + 0.5 }; }"""
+        filled = {}
+        for vw in [(1280, 800), (1180, 820), (390, 844)]:
+            fp = await new_page(await new_ctx(b, {'width': vw[0], 'height': vw[1]}))
+            fp.on('pageerror', lambda e: errs.append(str(e)))
+            await fp.goto(BASE+'freecell/?deal=1'); await board(fp); await settled(fp)
+            off = await fp.evaluate(fill_js)
+            await fp.get_by_role('button', name='Menu').click(); await fp.get_by_role('button', name='All settings').click()
+            await section(fp, 'Where you play')
+            await fp.locator('.pa-set-page:not([hidden]) .pl-set-row', has_text='Fill the screen').get_by_role('switch').click()
+            await fp.keyboard.press('Escape'); await fp.wait_for_selector('.pl-scrim', state='detached'); await settled(fp)
+            filled[vw] = (off, await fp.evaluate(fill_js))
+            await fp.context.close()
+        print('fill the screen (off, on):', filled)
+        (o1, f1), (o2, f2), (o3, f3) = filled.values()
+        assert not o1['side'] and f1['side'] and f1['rail'] and f1['w'] > o1['w'] and f1['fits']
+        assert not f2['side'] and f2['w'] > o2['w'] and f2['fits']
+        assert f3['gap'] >= 4 and f3['w'] >= o3['w'] and f3['fits']
         print('errors', errs); assert not errs
         await b.close()
 
