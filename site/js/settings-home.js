@@ -13,7 +13,7 @@ import { t } from './strings.js';
 const SECTIONS = [
   ['look', ['appearance.theme', 'appearance.ink', 'appearance.cardSize', 'appearance.easyRead', 'appearance.cardStyle', 'appearance.fourColor', 'appearance.rankColors', 'appearance.reduceMotion', 'appearance.winAnimation']],
   ['controls', ['play.input', 'play.trackpad', 'play.hoverClick', 'play.hoverWait', 'play.hoverKey', 'play.rightClick', 'play.leftHanded']],
-  ['where', ['appearance.tablePosition', 'appearance.barPosition']],
+  ['where', ['appearance.tablePosition', 'appearance.barPosition', 'appearance.fillScreen']],
   ['help', ['play.hints', 'play.nextCards', 'play.autoMove', 'play.confirmNewGame', 'play.showTimer', 'play.showMoves']],
   ['sound', ['sound.on', 'sound.volume']],
   ['games', []],

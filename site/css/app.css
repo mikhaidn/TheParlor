@@ -708,17 +708,16 @@ html[data-ink] .pa-toss-dots .is-out { background: #fff; border-style: dashed; }
 .pl-glyph .g-hat { fill: #17181a; stroke: var(--felt-line); stroke-width: .6; }
 .pl-glyph .g-hat-band { fill: var(--card-back); }
 
-/* A phone on its side: the game bar becomes a rail at the right edge, so the cards get the height
+/* html[data-side] (boot.js → applySide): a phone on its side, or with Settings → Fill the screen any wide
+   screen. The game bar becomes a rail at the right edge, so the cards get the height
    (table.js → fitHeight caps their size to it). */
-@media (orientation: landscape) and (max-height: 500px) {
-  .pa-game > .pl-fc { flex-direction: row; align-items: flex-start; gap: var(--space-3); padding-top: max(var(--space-2), env(safe-area-inset-top)); padding-bottom: max(var(--space-2), env(safe-area-inset-bottom)); }
-  .pa-game > .pl-fc > .pl-board { flex: 1; min-width: 0; }
-  html[data-bar] .pa-game > .pl-fc > .pl-bar { order: 2; margin: 0; flex: none; width: 128px; align-self: stretch; flex-direction: column; flex-wrap: nowrap; align-items: stretch; padding: var(--space-3); gap: var(--space-3); }
-  .pa-game > .pl-fc > .pl-bar .pl-bar-stats { gap: var(--space-4); }
-  .pa-game > .pl-fc > .pl-bar .pl-bar-actions { flex-direction: column; margin: auto 0 0; width: auto; }
-  /* Settings → Left-handed layout puts the rail on the left too. */
-  html[data-bar][data-hand="left"] .pa-game > .pl-fc > .pl-bar { order: -1; }
-}
+html[data-side] .pa-game > .pl-fc { flex-direction: row; align-items: flex-start; gap: var(--space-3); padding-top: max(var(--space-2), env(safe-area-inset-top)); padding-bottom: max(var(--space-2), env(safe-area-inset-bottom)); }
+html[data-side] .pa-game > .pl-fc > .pl-board { flex: 1; min-width: 0; }
+html[data-side][data-bar] .pa-game > .pl-fc > .pl-bar { order: 2; margin: 0; flex: none; width: 128px; align-self: stretch; flex-direction: column; flex-wrap: nowrap; align-items: stretch; padding: var(--space-3); gap: var(--space-3); }
+html[data-side] .pa-game > .pl-fc > .pl-bar .pl-bar-stats { gap: var(--space-4); }
+html[data-side] .pa-game > .pl-fc > .pl-bar .pl-bar-actions { flex-direction: column; margin: auto 0 0; width: auto; }
+/* Settings → Left-handed layout puts the rail on the left too. */
+html[data-side][data-bar][data-hand="left"] .pa-game > .pl-fc > .pl-bar { order: -1; }
 
 /* Home, Edit (launcher.js): tiles you can hide and reorder. A hidden tile stays in the list while editing,
    faded with a dashed edge; Move up / Move down sit under each tile. */
@@ -738,26 +737,33 @@ html[data-easy] .pl-rank { font-size: calc(var(--pl-w) * 0.56); font-weight: 600
 html[data-easy] .pl-corner-suit { width: calc(var(--pl-w) * 0.34); height: calc(var(--pl-w) * 0.34); }
 html[data-easy] .pl-mid { inset: calc(var(--pl-w) * 0.7) calc(var(--pl-w) * 0.2) calc(var(--pl-w) * 0.08); }
 html[data-easy] .pl-board { --card-fan: max(26px, calc(var(--card-width) * 0.66)); }
-/* …and takes all the room it can: thin edges and column gaps, 8px under the top row, a narrower rail. */
+/* …and takes all the room it can: thin edges and column gaps (4px, never touching), 8px under the top row, a narrower rail. */
 html[data-easy] .pa-game > .pl-fc { padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); padding-bottom: max(6px, env(safe-area-inset-bottom)); gap: 8px; }
-html[data-easy] .pa-game .pl-board { --gap: 3px; row-gap: 8px; }
-@media (orientation: landscape) and (max-height: 500px) {
-  html[data-easy] .pa-game > .pl-fc { padding-top: max(6px, env(safe-area-inset-top)); }
-  html[data-easy][data-bar] .pa-game > .pl-fc > .pl-bar { width: 112px; padding: var(--space-2) var(--space-3); }
-  html[data-easy] .pa-game > .pl-fc > .pl-bar .pl-bar-stats { gap: var(--space-3); }
-}
+html[data-easy] .pa-game .pl-board { --gap: 4px; row-gap: 8px; }
+html[data-side][data-easy] .pa-game > .pl-fc { padding-top: max(6px, env(safe-area-inset-top)); }
+html[data-side][data-easy][data-bar] .pa-game > .pl-fc > .pl-bar { width: 112px; padding: var(--space-2) var(--space-3); }
+html[data-side][data-easy] .pa-game > .pl-fc > .pl-bar .pl-bar-stats { gap: var(--space-3); }
 .pa-pad-side { display: none; }
 /* …and with Trackpad on, the pad splits in two either side of the cards (one cursor; table.js → pad2):
    Undo and Restart under the left thumb, Hint and Menu under the right, title and stats above the right pad.
    Left-handed swaps the stats to the left. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .pa-game.pa-pad-on > .pl-fc { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(0, 4fr) minmax(96px, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "padl board bar" "padl board padr"; align-items: stretch; }
-  html[data-hand="left"] .pa-game.pa-pad-on > .pl-fc { grid-template-areas: "bar board padr" "padl board padr"; }
-  .pa-game.pa-pad-on > .pl-fc > .pl-board { grid-area: board; align-self: start; --gap: 6px; }
-  html[data-bar] .pa-game.pa-pad-on > .pl-fc > .pl-bar { grid-area: bar; width: auto; align-self: start; }
-  .pa-game.pa-pad-on > .pl-fc > .pa-trackpad { grid-area: padl; display: flex; position: static; height: auto; min-height: 0; margin: 0; padding: 8px; }
-  .pa-game.pa-pad-on > .pl-fc > .pa-pad-side { grid-area: padr; }
-  .pa-game.pa-pad-on > .pl-fc > .pa-trackpad > span { display: none; }
-  .pa-game.pa-pad-on .pa-pad-btns { flex-direction: column; }
-  .pa-game.pa-pad-on > .pl-fc > .pa-trackpad:not(.pa-pad-side) .pa-pad-btn[data-half="r"] { display: none; }
-}
+html[data-side] .pa-game.pa-pad-on > .pl-fc { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(0, 4fr) minmax(96px, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "padl board bar" "padl board padr"; align-items: stretch; }
+html[data-side][data-hand="left"] .pa-game.pa-pad-on > .pl-fc { grid-template-areas: "bar board padr" "padl board padr"; }
+html[data-side] .pa-game.pa-pad-on > .pl-fc > .pl-board { grid-area: board; align-self: start; --gap: 6px; }
+html[data-side][data-bar] .pa-game.pa-pad-on > .pl-fc > .pl-bar { grid-area: bar; width: auto; align-self: start; }
+html[data-side] .pa-game.pa-pad-on > .pl-fc > .pa-trackpad { grid-area: padl; display: flex; position: static; height: auto; min-height: 0; margin: 0; padding: 8px; }
+html[data-side] .pa-game.pa-pad-on > .pl-fc > .pa-pad-side { grid-area: padr; }
+html[data-side] .pa-game.pa-pad-on > .pl-fc > .pa-trackpad > span { display: none; }
+html[data-side] .pa-game.pa-pad-on .pa-pad-btns { flex-direction: column; }
+html[data-side] .pa-game.pa-pad-on > .pl-fc > .pa-trackpad:not(.pa-pad-side) .pa-pad-btn[data-half="r"] { display: none; }
+
+/* Settings → Fill the screen (boot.js → FILL): gaps, edges and the rail are shares of the screen instead
+   of fixed sizes (with a floor and a ceiling), and any screen wider than 3:2 gets the side rail. Buttons
+   keep their sizes: fingers don't shrink with the screen. */
+html[data-fill] .pa-game .pl-board { --gap: clamp(4px, 1vw, 16px); row-gap: clamp(8px, 1.6vh, 28px); }
+html[data-fill] .pa-game > .pl-fc { gap: clamp(6px, 1.2vw, 24px); padding-left: max(env(safe-area-inset-left), clamp(8px, 2vw, 32px)); padding-right: max(env(safe-area-inset-right), clamp(8px, 2vw, 32px)); padding-bottom: max(env(safe-area-inset-bottom), clamp(8px, 1.6vh, 32px)); }
+html[data-fill][data-side] .pa-game > .pl-fc { padding-top: max(env(safe-area-inset-top), clamp(8px, 1.6vh, 32px)); }
+html[data-fill][data-side][data-bar] .pa-game > .pl-fc > .pl-bar { width: clamp(104px, 14vw, 220px); }
+/* …and cards grow past the usual 112px on big screens (table.js → fitHeight still fits them to the height),
+   unless Settings → Card size asks for Small or Medium. */
+html[data-fill] .pl-tablebox:not([data-card-size="small"]):not([data-card-size="medium"]) .pl-board { --card-cap: 240px; }

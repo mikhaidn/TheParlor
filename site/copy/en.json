@@ -289,6 +289,8 @@
     "spiderSuitsHelp": "One suit is the gentlest. Starts with your next game.",
     "easyRead": "Easy to read",
     "easyReadHelp": "The biggest card numbers and suits, on one side only. Cards spread out more to show them.",
+    "fillScreen": "Fill the screen",
+    "fillScreenHelp": "Gaps and the side bar grow and shrink with the screen. On any wide screen the bar moves to the side, so the cards get the full height.",
     "ink": "E-ink mode",
     "inkHelp": "For e-ink screens: high-contrast black and white, hollow hearts and diamonds, no glows or motion, and the table holds still so a swipe never refreshes the page.",
     "rankColors": "Rank colors",
