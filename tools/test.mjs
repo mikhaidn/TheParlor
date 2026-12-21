@@ -30,7 +30,7 @@ const NODE = {
   peaks: 'tests/peaks.test.mjs',
   toss: 'tests/toss.test.mjs',
 };
-const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab', 'solitaire', 'trackpad', 'peaks', 'desk', 'dwell', 'sound', 'packs', 'packscreens', 'create', 'settingsnav', 'toss']; // functions in tests/e2e.py, run in this order
+const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab', 'solitaire', 'trackpad', 'peaks', 'desk', 'dwell', 'sound', 'packs', 'packscreens', 'create', 'settingsnav', 'toss', 'home']; // functions in tests/e2e.py, run in this order
 const e2e = (...names) => names.map((n) => 'e2e:' + n);
 const ALL_E2E = e2e(...E2E);
 const ALL = [...Object.keys(NODE), ...ALL_E2E];
@@ -67,7 +67,7 @@ const MAP = [
   [['site/js/peaks.js', 'site/tripeaks/**', 'site/pyramid/**', 'tests/peaks.test.mjs'], ['copy', 'peaks', 'e2e:peaks']],
   [['site/js/toss.js', 'site/js/toss-page.js', 'site/toss/**', 'tests/toss.test.mjs'], ['copy', 'toss', 'e2e:toss']],
   [['site/js/solitaire-page.js'], ['copy', 'e2e:solitaire', 'e2e:peaks']],
-  [['site/js/launcher.js', 'site/index.html', 'site/icons/**'], ['copy', 'e2e:pwa']],
+  [['site/js/launcher.js', 'site/index.html', 'site/icons/**'], ['copy', 'e2e:pwa', 'e2e:home']],
   [['site/js/freecell-page.js', 'site/freecell/**'], ['copy', 'e2e:play', 'e2e:pwa']],
   // Loaded on every page (service worker, install prompt, events, backups) and the daily pages.
   [['site/js/daily-page.js', 'site/daily/**', 'site/sw.js', 'site/manifest.webmanifest', 'site/version.json', 'site/js/pwa.js',

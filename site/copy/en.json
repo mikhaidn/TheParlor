@@ -51,7 +51,22 @@
     "tripeaksMeta": "Up or down one, three peaks to clear",
     "pyramidMeta": "Pairs that add up to 13",
     "tossMeta": "Flick ten cards into the hat",
-    "tossBest": "Best: {n} of 10"
+    "tossBest": "Best: {n} of 10",
+    "edit": {
+      "open": "Edit",
+      "help": "Tap a game to show or hide it. Move it up or down to change the order.",
+      "done": "Done",
+      "reset": "Put back as it was",
+      "empty": "Nothing is shown here. Tap Edit to bring games back.",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "hideLabel": "{game}: shown. Tap to hide",
+      "showLabel": "{game}: hidden. Tap to show",
+      "up": "Move up",
+      "down": "Move down",
+      "upLabel": "Move {game} up",
+      "downLabel": "Move {game} down"
+    }
   },
 
   "table": {
@@ -272,6 +287,8 @@
     "spiderGroup": "Spider",
     "spiderSuits": "Suits",
     "spiderSuitsHelp": "One suit is the gentlest. Starts with your next game.",
+    "easyRead": "Easy to read",
+    "easyReadHelp": "The biggest card numbers and suits, on one side only. Cards spread out more to show them.",
     "ink": "E-ink mode",
     "inkHelp": "For e-ink screens: high-contrast black and white, hollow hearts and diamonds, no glows or motion, and the table holds still so a swipe never refreshes the page.",
     "rankColors": "Rank colors",

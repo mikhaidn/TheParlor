@@ -92,7 +92,7 @@ function para(text) { const p = document.createElement('p'); p.className = 'pl-p
 // and the least that still shows a whole corner (Large index has a bigger corner, so a bigger fan).
 // A phone on its side: the bar is a rail and the trackpad splits either side of the cards (app.css).
 const SIDEWAYS = '(orientation: landscape) and (max-height: 500px)';
-const FIT_CARDS = 8, FANS = { classic: [0.36, 0.24], 'large-index': [0.5, 0.46] };
+const FIT_CARDS = 8, FANS = { classic: [0.36, 0.24], 'large-index': [0.5, 0.46], easy: [0.66, 0.62] };
 
 export function menuSheet(title, items, top = null) {
   let close;
@@ -501,18 +501,25 @@ export function mountGame(host, o) {
   function fitHeight(board) {
     board.style.removeProperty('--card-cap'); board.style.removeProperty('--card-fan');
     if (engine.free) return;
-    const [FAN, FAN_MIN] = FANS[getSettings().appearance.cardStyle] || FANS.classic;
+    const ap = getSettings().appearance;
+    const [FAN, FAN_MIN] = FANS[ap.easyRead ? 'easy' : ap.cardStyle] || FANS.classic;
+    // Easy to read takes all the room it can: a fixed 8px under the top row (app.css), and cards sized for
+    // the deal's own 7-card columns (longer ones close up their fan first).
+    const fitCards = ap.easyRead ? 7 : FIT_CARDS, rowGap = (w) => (ap.easyRead ? 8 : Math.max(16, 0.3 * w));
     const bs = getComputedStyle(board);
     const room = innerHeight - parseFloat(getComputedStyle(board.parentElement).paddingBottom) - board.getBoundingClientRect().top;
     const cols = parseFloat(bs.getPropertyValue('--cols')) || 8, gap = parseFloat(bs.columnGap) || 4;
     const sizeCap = parseFloat(bs.getPropertyValue('--card-cap')) || 112; // Settings → Card size
     const cap = Math.min(sizeCap, (board.clientWidth - (cols - 1) * gap) / cols); // the board width (the page also holds the rail)
     const piles = [...board.querySelectorAll(`[data-pile^="${engine.zones.tableau}."]`)];
-    const longest = Math.max(FIT_CARDS, ...piles.map((p) => p.querySelectorAll(':scope > .pl-card').length));
-    // Top row + the gap under it (at least 16px) + a column of n cards: 2·1.39w + max(16, 0.3w) + (n − 1)·f·w.
-    const tall = (w, f, n) => 2 * 1.39 * w + Math.max(16, 0.3 * w) + (n - 1) * f * w;
-    const widest = (f, n) => { const w = room / (3.08 + (n - 1) * f); return w * 0.3 >= 16 ? w : (room - 16) / (2.78 + (n - 1) * f); };
-    let w = Math.min(cap, widest(FAN, FIT_CARDS)), f = FAN;
+    const longest = Math.max(fitCards, ...piles.map((p) => p.querySelectorAll(':scope > .pl-card').length));
+    // Top row + the gap under it + a column of n cards: 2·1.39w + gap + (n − 1)·f·w.
+    const tall = (w, f, n) => 2 * 1.39 * w + rowGap(w) + (n - 1) * f * w;
+    const widest = (f, n) => {
+      if (ap.easyRead) return (room - 8) / (2.78 + (n - 1) * f);
+      const w = room / (3.08 + (n - 1) * f); return w * 0.3 >= 16 ? w : (room - 16) / (2.78 + (n - 1) * f);
+    };
+    let w = Math.min(cap, widest(FAN, fitCards)), f = FAN;
     if (tall(w, f, longest) > room) f = Math.max(FAN_MIN, (room - tall(w, 0, 1)) / ((longest - 1) * w));
     if (tall(w, f, longest) > room) w = widest(f, longest);
     if (w < sizeCap - 0.5) board.style.setProperty('--card-cap', Math.floor(w) + 'px');
@@ -885,8 +892,8 @@ export function mountGame(host, o) {
     box.appendChild(h);
     const s = getSettings();
     for (const [id, on, apply] of [
-      // Easy to read = the design system's Large index corners: big rank and suit, no upside-down corner.
-      ['easy', s.appearance.cardStyle === 'large-index', (v, c) => ({ ...c, appearance: { ...c.appearance, cardStyle: v ? 'large-index' : 'classic' } })],
+      // Easy to read: the biggest card corners (boot.js → EASY).
+      ['easy', !!s.appearance.easyRead, (v, c) => ({ ...c, appearance: { ...c.appearance, easyRead: v } })],
       ['trackpad', !!s.play.trackpad, (v, c) => ({ ...c, play: { ...c.play, trackpad: v } })],
       ['low', s.appearance.tablePosition === 'low', (v, c) => ({ ...c, appearance: { ...c.appearance, tablePosition: v ? 'low' : 'top' } })],
       ['sound', !!(s.sound && s.sound.on), (v, c) => ({ ...c, sound: { ...c.sound, on: v } })],
