@@ -5,6 +5,7 @@ import { read, write, formatTime, recordStats, markPlayed, persist } from './sto
 import { t } from './strings.js';
 import { labActive } from './lab.js';
 import { sharedTable } from './shared.js';
+import { setLoudness } from './sound.js';
 
 await boot('../');
 // Games played with Lab values applied never count toward stats (site/js/lab.js).
@@ -59,7 +60,7 @@ const ctl = mountGame(host, {
 let closeWin = null; // closes the win screen while one is open on a shared table
 if (shared) {
   if (shared.start) ctl.follow(shared.start);
-  shared.ready({ now: ctl.now, follow: ctl.follow, point: ctl.point });
+  shared.ready({ now: ctl.now, follow: ctl.follow, point: ctl.point, loudness: setLoudness });
 } else write(lastKey, firstDeal);
 setUrl(firstDeal);
 

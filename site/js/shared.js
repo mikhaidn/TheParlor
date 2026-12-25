@@ -7,11 +7,13 @@
 //   window.parlorTable = {
 //     big,             true on the screen everybody looks at
 //     start,           the game so far, or null for a new one
-//     ready(table),    the table is there: { now(), follow(game), point(holds) }
+//     ready(table),    the table is there: { now(), follow(game), point(holds), loudness(0 to 1) }
 //     changed(game),   somebody here moved, undid, restarted or dealt
 //     held(cards),     the cards picked up here, by id ("QS"); [] when put down
 //     won(),           solved. Return true to celebrate in your own way: no win screen here
 //   }
+//
+// Once loudness is called it counts instead of Settings → Sound, on this screen and until it closes.
 //
 // A game is { deal, moves, time }: moves as short text ("tableau.3 5 cell.1", with "a" after a move the
 // table made by itself and "c" inside a chain), time in ms. A shared game is nobody's own: it isn't
