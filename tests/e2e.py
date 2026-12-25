@@ -1424,6 +1424,18 @@ async def together():
         n = len((await now(ana))['moves'])
         for pg in (tv, ben): await same(pg, n)
         assert await on[0].locator('.pa-held').count() == 0
+        # The big screen is as loud as the page around it says, whatever its own settings are, and the phones stay quiet.
+        # Nobody has pressed anything on the big screen's table itself: a press on the page around it is enough.
+        heard = lambda pg: pg.frames[1].evaluate("import('../js/sound.js').then((x) => x.heardSounds().length)")
+        assert await heard(tv) == 0
+        await tv.keyboard.press('Shift'); await tv.evaluate('table.loudness(0.5)'); await tv.wait_for_timeout(300)
+        empty = {'deal': 1, 'moves': [], 'time': 0}; one = await now(ana)
+        await tv.evaluate('(g) => table.follow(g)', empty); await tv.evaluate('(g) => table.follow(g)', one)
+        loud = await heard(tv)
+        await tv.evaluate('table.loudness(0)')
+        await tv.evaluate('(g) => table.follow(g)', empty); await tv.evaluate('(g) => table.follow(g)', one)
+        print('together: sounds on the big screen', loud, '| turned off', await heard(tv) - loud, '| on a phone', await heard(ana))
+        assert loud > 0 and await heard(tv) == loud and await heard(ana) == 0
         # Ben holds a card while Ana undoes: the news waits until he lets go, and his drop still counts.
         await settled(ben.frames[1])
         m = moves[1]; src = await card_el(ben.frames[1], m['from'], m['index']); sb = await src.bounding_box()

@@ -12,6 +12,7 @@ export const SLOTS = ['pick', 'place', 'home', 'draw', 'deal', 'shuffle', 'nope'
 const VOLUMES = { 1: 0.35, 2: 0.6, 3: 1 }; // Settings → Volume: quiet, medium, loud
 
 let cfg = { on: false, volume: 2 };
+let around = null; // how loud the page around a shared table wants it (shared.js), instead of Settings
 let ctx = null, master = null, noise = null;
 const takes = new Map();  // slot → [AudioBuffer], recordings that replace the made-up sound
 const heard = [];         // the last slots played, for tests and the Lab recorder
@@ -19,8 +20,18 @@ const heard = [];         // the last slots played, for tests and the Lab record
 /** Settings → Sound. Call on start and whenever settings change. */
 export function configureSound(s = {}) {
   cfg = { on: !!s.on, volume: VOLUMES[s.volume] ? s.volume : 2 };
-  if (master) master.gain.value = VOLUMES[cfg.volume] * 0.55;
+  setLevel();
 }
+
+/** 0 (off) to 1, from the page around a shared table. It counts instead of Settings → Sound. */
+export function setLoudness(to) {
+  around = Math.max(0, Math.min(1, +to || 0));
+  setLevel();
+  wake();
+}
+
+const isOn = () => (around === null ? cfg.on : around > 0);
+function setLevel() { if (master) master.gain.value = (around ?? VOLUMES[cfg.volume]) * 0.55; }
 
 /** Recordings for a slot (several takes, one picked at random each time); [] goes back to the made-up sound. */
 export function setTakes(slot, buffers) {
@@ -72,7 +83,7 @@ function start() {
     ctx = new AC({ latencyHint: 'interactive' });
   } catch { return null; }
   master = ctx.createGain();
-  master.gain.value = VOLUMES[cfg.volume] * 0.55;
+  setLevel();
   // A gentle limiter, so a chord or a long run home never clips.
   const limit = ctx.createDynamicsCompressor();
   limit.threshold.value = -10; limit.knee.value = 6; limit.ratio.value = 8;
@@ -90,14 +101,14 @@ function makeNoise(c) {
 
 // Browsers only start audio from a tap, click or key press. Wake it then, and sleep while hidden.
 function wake() {
-  if (!cfg.on) return;
+  if (!isOn()) return;
   const c = start();
   if (c && c.state !== 'running') c.resume().catch(() => {});
 }
 for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(ev, wake, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
-  if (document.hidden) ctx.suspend().catch(() => {}); else if (cfg.on) ctx.resume().catch(() => {});
+  if (document.hidden) ctx.suspend().catch(() => {}); else if (isOn()) ctx.resume().catch(() => {});
 });
 
 const jitter = (amount) => 1 + (Math.random() - 0.5) * 2 * amount;
@@ -107,10 +118,11 @@ const jitter = (amount) => 1 + (Math.random() - 0.5) * 2 * amount;
  * Quietly does nothing when sound is off or audio can't start.
  */
 export function sound(slot, opts = {}) {
-  if (!cfg.on) return;
+  if (!isOn()) return;
   // Hovering can ask for sounds before the first tap, click or key. The browser would hold them all
   // and play them at once on that first press, so they're dropped instead.
-  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  // On a shared table the press may have been on the page around it, which only the clock knows.
+  if (around === null ? navigator.userActivation && !navigator.userActivation.hasBeenActive : ctx?.state !== 'running') return;
   heard.push(slot); if (heard.length > 50) heard.shift();
   const c = start();
   if (!c || c.state === 'closed') return;
