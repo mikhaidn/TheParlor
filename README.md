@@ -18,6 +18,7 @@ What's here now:
 - **FreeCell**: classic Microsoft-numbered deals (Deal #617 is the same layout everywhere), with undo, hints, safe auto-moves, win stats, and a saved game that survives reloads.
 - **Parlor Daily**: one FreeCell deal a day, the same for everyone and worked out from the date (Daily #1 = Nov 25, 2026). It has a streak, a week strip, a Stats calendar (past days can be played late: they count toward Solved but not the streak), a Solved screen with a share grid, and a text-first share sheet with an image option.
 - **Replays**: every solve is saved as a short replay code. The share sheet can add a replay link and a QR code (opt-in). Opening someone's replay of a Daily you haven't solved shows only their result, face down: solve it first, or watch anyway and that day can't count toward your streak ("Watched first" in the calendar). The viewer steps, scrubs and plays the solve as played (undos and restarts included) or as the clean line, and "Play from here" turns any point into practice. Format: `site/js/replay-code.js` and the *Replay code v1* board in `design/daily/`.
+- **One table on several screens**: a page of the same site can put FreeCell in a frame on a TV and on the phones around it and keep them in step; PlokminTools' Game Lobby does. Moves, undo, restarts and new deals show everywhere, and a card somebody has picked up is ringed in their colour with their name. The page around it does the talking, `site/js/shared.js` says how, and nothing of a shared game is saved or counted. A new version's offline files now always come from the network.
 - **Motion**: a dragged card tilts with your sideways speed and springs into place with a little overshoot; cards that go home by themselves glide smoothly, one after another. Reduce motion turns all of it off. The numbers live in `site/js/motion.js`.
 - **Highlight next cards** (Settings → Play, off by default): the lowest card of each suit that isn't home yet gets a warm gold face, buried cards included. Free help, like hints.
 - **Moves and help**: the move count is every card move on the board when you win, cards that went home by themselves included. Undo, hints and *Restart* (one tap in the game bar, also first in the Menu; undoable from the toast, the clock keeps running) are free and never touch the streak. The first solve is locked in; playing a deal again is practice.
@@ -127,6 +128,7 @@ tools/
   make-fixtures.mjs       writes tests/fixtures/solutions.json (stored solutions for every deal the tests play)
   daily-check.mjs         optional: solve the real upcoming Dailies, play today's real Daily end to end
   test.mjs                test runner: picks suites from changed files (see Tests)
+tests/shared.test.mjs     a game goes to another screen as text and comes back the same; bad ones are refused
 tests/copy.test.mjs       every word comes from en.json (JS, HTML, design-system text)
 tests/replay-code.test.mjs  replay codes round-trip real Daily solves with undos and restarts
 tests/fixtures.mjs        the deals tests need (NEEDED), the pinned e2e date, and the fixture loader

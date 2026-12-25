@@ -104,6 +104,7 @@
     "chooseDeal": "Choose deal number…",
     "leaveTitle": "Leave this game?",
     "leaveBody": "This deal will count as a loss.",
+    "leaveSharedBody": "Everybody at the table gets the new cards.",
     "leave": "Leave",
     "keepPlaying": "Keep playing",
     "chooseTitle": "Choose a deal",

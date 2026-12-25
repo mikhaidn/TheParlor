@@ -2,7 +2,7 @@
    The asset list and BUILD below are written by tools/build.mjs — run it after changing files. */
 
 // <build>
-const BUILD = "bcdb5e8";
+const BUILD = "4cfe63d";
 const ASSETS = [
   "./",
   "./create/",
@@ -64,6 +64,7 @@ const ASSETS = [
   "./js/replay-view.js",
   "./js/settings-home.js",
   "./js/share.js",
+  "./js/shared.js",
   "./js/solitaire-page.js",
   "./js/solitaire.js",
   "./js/sound.js",
@@ -91,9 +92,11 @@ const ASSETS = [
 const CACHE = 'parlor-' + BUILD;
 const scope = self.registration.scope;
 
+// From the network, not the browser's own cache: GitHub Pages lets that keep files for ten minutes, and a
+// version put together from old and new files would stay that way.
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS.map((a) => new URL(a, scope).href)))
+    caches.open(CACHE).then((c) => c.addAll(ASSETS.map((a) => new Request(new URL(a, scope), { cache: 'reload' }))))
   );
   // First install takes over immediately; updates wait for the app to ask (between games).
   if (!self.registration.active) self.skipWaiting();

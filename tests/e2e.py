@@ -1384,7 +1384,84 @@ async def home():
         print('errors', errs); assert not errs
         await b.close()
 
-TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens, 'create': create, 'settingsnav': settingsnav, 'toss': toss, 'home': home}
+# A page around the game, as another site page would be (site/js/shared.js). What happens in one is passed on by the test.
+TABLE_HTML = """<!doctype html><style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style><script>
+const q = new URLSearchParams(location.search);
+window.said = [];
+window.parlorTable = { big: q.has('big'), start: null, ready(t) { window.table = t; }, won() { said.push('won'); return q.has('quiet'); },
+  changed(g) { tellOthers('follow', g); }, held(cards) { tellOthers('point', cards.length ? [{ name: 'Ana', colour: '#ff6a2b', cards }] : []); } };
+</script><iframe src="freecell/?deal=1"></iframe>"""
+
+async def together():
+    async with async_playwright() as p:
+        b = (await p.chromium.launch(executable_path=CHROME)) if CHROME else (await p.chromium.launch())
+        ctx = await new_ctx(b, {'width':1280,'height':720})
+        errs = []; pages = []
+        async def pass_on(source, what, data):
+            for pg in pages:
+                if pg != source['page']: await pg.evaluate('([what, data]) => table[what](data)', [what, data])
+        await ctx.expose_binding('tellOthers', pass_on)
+        await ctx.route('**/table.html*', lambda r: r.fulfill(content_type='text/html', body=TABLE_HTML))
+        for query, size in (('?big&quiet', None), ('', {'width':390,'height':780}), ('', {'width':390,'height':780})):
+            pg = await new_page(ctx)
+            pg.on('pageerror', lambda e: errs.append(str(e)))
+            if size: await pg.set_viewport_size(size)
+            await pg.goto(BASE + 'table.html' + query)
+            await pg.wait_for_function('() => window.table')
+            pages.append(pg)
+        tv, ana, ben = pages; on = [pg.frame_locator('iframe') for pg in pages]
+        moves = await get_solution(ana, 1)
+        now = lambda pg: pg.evaluate('() => table.now()')
+        same = lambda pg, n: pg.wait_for_function('n => table.now().moves.length === n', arg=n, timeout=5000)
+        # A card picked up on one phone is ringed everywhere else, with a name, until it is put down.
+        frame = ana.frames[1]
+        src = await card_el(frame, moves[0]['from'], moves[0]['index'])
+        await src.click(position={'x': 10, 'y': 8})
+        await on[0].locator('.pa-held').first.wait_for()
+        assert await on[2].locator('.pa-held-name').inner_text() == 'Ana' and await on[1].locator('.pa-held').count() == 0
+        # The move shows everywhere, and the next one comes from the other phone.
+        await frame.locator(f'[data-pile="{moves[0]["to"]}"]').click(position={'x': 10, 'y': 8})
+        n = len((await now(ana))['moves'])
+        for pg in (tv, ben): await same(pg, n)
+        assert await on[0].locator('.pa-held').count() == 0
+        # Ben holds a card while Ana undoes: the news waits until he lets go, and his drop still counts.
+        await settled(ben.frames[1])
+        m = moves[1]; src = await card_el(ben.frames[1], m['from'], m['index']); sb = await src.bounding_box()
+        await ben.mouse.move(sb['x']+10, sb['y']+8); await ben.mouse.down(); await ben.mouse.move(sb['x']+40, sb['y']+60, steps=4)
+        await on[0].locator('.pa-held').first.wait_for()
+        await frame.get_by_role('button', name='Undo').click(); await same(tv, 0)
+        assert len((await now(ben))['moves']) == n and await ben.frames[1].locator('.pa-ghost').count() == 1
+        await ben.mouse.move(5, 5); await ben.mouse.up(); await same(ben, 0)
+        assert await ben.frames[1].locator('.pa-ghost').count() == 0
+        # Most of a solution comes from the big screen at once; the phones finish it, each in turn.
+        left = 10
+        most = await tv.frames[1].evaluate('''async (moves) => {
+          const { createEngine } = await import('../js/engine.js'), { packMoves } = await import('../js/shared.js');
+          const E = createEngine(window.Parlor), all = []; let s = E.initial(1);
+          for (const m of moves) { all.push(m); s = E.apply(s, m); for (let a; (a = E.nextAuto(s, 'safe'));) { all.push(a); s = E.apply(s, a); } }
+          return { deal: 1, moves: packMoves(all), time: 60000 };
+        }''', [{k: m[k] for k in ('from', 'index', 'to')} for m in moves[:-left]])
+        for pg in pages: assert await pg.evaluate('(g) => table.follow(g)', most)
+        for i, m in enumerate(moves[-left:]):
+            pg = pages[1 + i % 2]
+            await tap_move(pg.frames[1], m)
+            n = len((await now(pg))['moves'])
+            for other in pages: await same(other, n)
+        for pg in pages: await pg.wait_for_function("() => said.includes('won')", timeout=15000)
+        await on[1].get_by_text('Solved!').wait_for(); await on[2].get_by_text('Solved!').wait_for()
+        assert await on[0].get_by_text('Solved!').count() == 0 # the page around it said it had its own ending
+        # A new deal from one phone is everybody's, and closes the other's win screen.
+        await on[1].get_by_role('button', name='Deal again').click(); await same(tv, 0); await same(ben, 0)
+        assert (await now(tv))['deal'] == (await now(ben))['deal'] == (await now(ana))['deal']
+        await on[2].get_by_text('Solved!').wait_for(state='detached')
+        # Nothing of it was saved or counted, and a game that breaks the rules is refused.
+        keys = await ana.evaluate("Object.keys(localStorage).filter((k) => /game|stats|lastDeal/.test(k))")
+        bad = await tv.evaluate("table.follow({ deal: 1, moves: ['tableau.0 0 cell.0'], time: 0 })")
+        print('together: solved by two phones in step with a big screen | saved', keys, '| bad game taken', bad, '| errors', errs)
+        assert keys == [] and bad is False and not errs
+        await b.close()
+
+TESTS = {'play': play, 'pwa': pwa, 'calendar': calendar, 'replays': replays, 'nextcards': nextcards, 'lab': lab, 'solitaire': solitaire, 'trackpad': trackpad, 'peaks': peaks, 'desk': desk, 'dwell': dwell, 'sound': sound, 'packs': packs, 'packscreens': packscreens, 'create': create, 'settingsnav': settingsnav, 'toss': toss, 'home': home, 'together': together}
 
 async def main():
     names = sys.argv[1:] or list(TESTS)
