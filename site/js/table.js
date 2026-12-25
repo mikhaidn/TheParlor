@@ -23,6 +23,7 @@ import { note, setContext } from './recorder.js';
 import { addDwellTarget } from './dwell.js';
 import { encode as encodeReplay } from './replay-code.js';
 import { MOTION, springEase, reduceMotion, inkSteps, INK_MS, inkEase } from './motion.js';
+import { packMoves, unpackMoves } from './shared.js';
 import { tune, labActive, labState, isLabPage } from './lab.js';
 
 // Drag threshold, double-tap window and drop rule are Parlor Lab tunables (site/js/lab.js).
@@ -238,6 +239,8 @@ export function openRules(game = 'freecell') {
  *   restartInMenu: "Restart" in the game bar and "Restart deal" first in the menu (one tap,
  *                  undoable from the toast, clock keeps running)
  *   startLog: an action log to play out on load (Play from here in a replay)
+ *   onChange(game), onHold(cards), onDealt(): for a table on several screens (site/js/shared.js):
+ *                  something changed here, cards were picked up here, a new deal came from elsewhere
  *
  * Besides moves[] (what's on the board, auto-moves included), the table keeps an
  * append-only action log for the replay code (site/js/replay-code.js):
@@ -317,6 +320,71 @@ export function mountGame(host, o) {
     if (!moves.length && o.startLog) playLog(o.startLog);
     state = engine.replay(deal, moves).state;
     if (moves.length && document.visibilityState === 'visible') startClock();
+  }
+
+  // ---------- one table on several screens (site/js/shared.js) ----------
+  /** News from another screen that came while a card was held here: it waits until the card is put down. */
+  let news = null;
+  let holds = [], heldHere = '';
+  const game = () => ({ deal, moves: packMoves(moves), time: Math.round(now()) });
+  const changed = () => o.onChange && o.onChange(game());
+  /** The cards somebody has picked up, here or (loc) as a press sees them. */
+  const cardsAt = (loc) => (loc && loc.index >= 0 ? engine.pile(state, loc.pile || loc.pid).slice(loc.index).map(cidOf) : []);
+  function tellHold() {
+    if (!o.onHold) return;
+    const cards = cardsAt(press && press.drag ? press.loc : selection);
+    if (cards.join() === heldHere) return;
+    heldHere = cards.join();
+    o.onHold(cards);
+  }
+  /** Take over a game as another screen has it. False if it can't be one. */
+  function take(g) {
+    const read = g && unpackMoves(engine, g.deal, g.moves);
+    if (!read) return false;
+    const picked = cardsAt(selection).join();
+    if (g.deal !== deal) { log = []; restarts = []; mode0 = mode = null; won = false; o.onDealt && o.onDealt(); }
+    deal = g.deal; moves = read.moves; state = read.state;
+    stopClock();
+    elapsed = Math.max(0, +g.time || 0);
+    if (won && !engine.isWon(state)) won = false;
+    if (moves.length && document.visibilityState === 'visible') startClock();
+    if (cardsAt(selection).join() !== picked) selection = null;
+    clearHint();
+    return true;
+  }
+  function follow(g) {
+    if (press) { news = g; return true; }
+    const before = moves, was = deal, rects = snapshotRects();
+    if (!take(g)) return false;
+    const step = deal === was && moves.length > before.length && before.every((m, i) => m.from === moves[i].from && m.index === moves[i].index && m.to === moves[i].to);
+    const fresh = step ? moves.slice(before.length) : [];
+    const anim = step ? { autos: fresh.filter((m) => m.auto) } : { kind: 'undo' };
+    if (step) moveSounds(fresh[0], { autoCards: [] }); else sound(deal === was ? 'undo' : 'shuffle');
+    if (engine.isWon(state) && !won) finish(rects, anim);
+    else render(rects, anim);
+    return true;
+  }
+  /** Before a held card lands: the news that waited. False if the cards in the hand aren't there any more. */
+  function catchUp() {
+    if (!news) return true;
+    const held = cardsAt(press.loc).join(), g = news;
+    news = null;
+    if (!take(g)) return true;
+    return cardsAt(press.loc).join() === held && !engine.isWon(state);
+  }
+  /** Rings the cards others have picked up, in their colour and with their name. */
+  function markHolds() {
+    host.querySelectorAll('.pa-held').forEach((el) => el.classList.remove('pa-held'));
+    host.querySelectorAll('.pa-held-name').forEach((el) => el.remove());
+    for (const { name, colour, cards } of holds) {
+      cards.forEach((cid, i) => {
+        const el = host.querySelector(`.pl-board .pl-card[data-cid="${CSS.escape(cid)}"]`);
+        if (!el) return;
+        el.classList.add('pa-held');
+        el.style.setProperty('--who', colour);
+        if (i === cards.length - 1) el.appendChild(Object.assign(document.createElement('span'), { className: 'pa-held-name', textContent: name }));
+      });
+    }
   }
 
   // ---------- clock ----------
@@ -466,6 +534,7 @@ export function mountGame(host, o) {
     trackpad?.refresh();
     animateFrom(rects, anim);
     if (hint) requestAnimationFrame(drawHint); else { hintLayer?.remove(); hintLayer = null; }
+    markHolds(); tellHold();
   }
 
   /**
@@ -735,6 +804,7 @@ export function mountGame(host, o) {
     anim = { ...anim, autos, autoCards, baseTops };
     selection = null; clearHint();
     moveSounds(m, anim);
+    changed();
     if (navigator.vibrate && !document.documentElement.classList.contains('pl-reduce-motion')) try { navigator.vibrate(8); } catch { /* ignore */ }
     if (engine.isWon(state)) return finish(rects, anim);
     save();
@@ -788,7 +858,7 @@ export function mountGame(host, o) {
     const rects = snapshotRects();
     state = engine.replay(deal, moves).state;
     selection = null; clearHint();
-    save(); render(rects, { kind: 'undo' });
+    save(); changed(); render(rects, { kind: 'undo' });
   }
 
   /** Back to the first layout. The clock keeps running and the streak isn't touched; undo brings the game back. */
@@ -801,7 +871,7 @@ export function mountGame(host, o) {
     sound('shuffle');
     state = engine.initial(deal);
     selection = null; clearHint();
-    save(); render(rects, { kind: 'undo' });
+    save(); changed(); render(rects, { kind: 'undo' });
     toast(t('table.restarted'), { label: t('table.restartUndo'), onClick: undo });
   }
 
@@ -885,7 +955,7 @@ export function mountGame(host, o) {
     log = []; restarts = []; mode0 = mode = null;
     state = engine.initial(deal);
     sound('shuffle');
-    save(); render();
+    save(); changed(); render();
   }
 
   /** Quick settings in the game menu (design canvas → S3): the switches people flip mid-game. */
@@ -1184,6 +1254,7 @@ export function mountGame(host, o) {
     press.drag = { ghost, cards, board, dx: 0, dy: 0, tilt: 0, vx: 0, lastX: e.clientX, lastT: performance.now(), raf: 0 };
     selection = null;
     if (!reduceMotion()) press.drag.raf = requestAnimationFrame(tiltFrame);
+    tellHold();
     return true;
   }
 
@@ -1301,11 +1372,13 @@ export function mountGame(host, o) {
   }
   function onUp(e) {
     if (!press || e.pointerId !== press.id) return;
-    const p = press;
+    const p = press, late = !!news;
+    if (!catchUp()) return onCancel(e, true); // somebody else moved these cards meanwhile
     try {
+      if (late && !p.drag) render();
       if (p.drag) endDrag();
       else tapped(p);
-    } finally { press = null; }
+    } finally { press = null; tellHold(); }
   }
   /** A press that ended where it started (or a drag let go back on its own pile). */
   function tapped(p) {
@@ -1314,10 +1387,14 @@ export function mountGame(host, o) {
     else if (performance.now() - lastTap.t < tune('tap.doubleMs') && lastTap.pid === p.loc.pid) { sendHome(p.loc.pid); lastTap = { t: 0, pid: null }; }
     else lastTap = { t: performance.now(), pid: p.loc.pid };
   }
-  function onCancel(e) {
+  function onCancel(e, moved = false) {
     if (!press || e.pointerId !== press.id) return;
-    if (press.drag) { cancelAnimationFrame(press.drag.raf); press.drag.ghost.remove(); render(); }
+    if (press.drag) { cancelAnimationFrame(press.drag.raf); press.drag.ghost.remove(); }
+    const redraw = moved || press.drag || news;
     press = null;
+    if (news) { const g = news; news = null; take(g); }
+    if (engine.isWon(state) && !won) finish(null);
+    else if (redraw) render();
   }
 
   host.addEventListener('pointerdown', onDown);
@@ -1531,6 +1608,8 @@ export function mountGame(host, o) {
 
   const ctl = {
     newDeal, undo, hint: showHint, render, restartDeal,
+    now: game, follow,
+    point(list) { holds = list; markHolds(); },
     get log() { return log.slice(); },
     restart: () => newDeal(deal, engine.rulesId),
     get deal() { return deal; },

@@ -29,8 +29,9 @@ const NODE = {
   solitaire: 'tests/solitaire.test.mjs',
   peaks: 'tests/peaks.test.mjs',
   toss: 'tests/toss.test.mjs',
+  shared: 'tests/shared.test.mjs',
 };
-const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab', 'solitaire', 'trackpad', 'peaks', 'desk', 'dwell', 'sound', 'packs', 'packscreens', 'create', 'settingsnav', 'toss', 'home']; // functions in tests/e2e.py, run in this order
+const E2E = ['play', 'pwa', 'calendar', 'replays', 'nextcards', 'lab', 'solitaire', 'trackpad', 'peaks', 'desk', 'dwell', 'sound', 'packs', 'packscreens', 'create', 'settingsnav', 'toss', 'home', 'together']; // functions in tests/e2e.py, run in this order
 const e2e = (...names) => names.map((n) => 'e2e:' + n);
 const ALL_E2E = e2e(...E2E);
 const ALL = [...Object.keys(NODE), ...ALL_E2E];
@@ -54,6 +55,7 @@ const MAP = [
   [['site/js/lab-page.js', 'site/lab/**'], ['copy', 'e2e:lab', 'e2e:trackpad']],
   [['site/js/trackpad.js'], ['copy', 'e2e:trackpad', 'e2e:toss']],
   [['site/js/recorder.js'], ['copy', 'e2e:desk']],
+  [['site/js/shared.js', 'tests/shared.test.mjs'], ['copy', 'shared', 'e2e:together']],
   [['site/js/dwell.js'], ['copy', 'e2e:dwell']],
   [['site/js/settings-home.js'], ['copy', 'e2e:settingsnav', 'e2e:nextcards', 'e2e:solitaire', 'e2e:dwell', 'e2e:sound', 'e2e:packs', 'e2e:packscreens']],
   [['site/js/sound.js'], ['copy', 'e2e:sound', 'e2e:packs', 'e2e:play']],
@@ -68,7 +70,7 @@ const MAP = [
   [['site/js/toss.js', 'site/js/toss-page.js', 'site/toss/**', 'tests/toss.test.mjs'], ['copy', 'toss', 'e2e:toss']],
   [['site/js/solitaire-page.js'], ['copy', 'e2e:solitaire', 'e2e:peaks']],
   [['site/js/launcher.js', 'site/index.html', 'site/icons/**'], ['copy', 'e2e:pwa', 'e2e:home']],
-  [['site/js/freecell-page.js', 'site/freecell/**'], ['copy', 'e2e:play', 'e2e:pwa']],
+  [['site/js/freecell-page.js', 'site/freecell/**'], ['copy', 'e2e:play', 'e2e:pwa', 'e2e:together']],
   // Loaded on every page (service worker, install prompt, events, backups) and the daily pages.
   [['site/js/daily-page.js', 'site/daily/**', 'site/sw.js', 'site/manifest.webmanifest', 'site/version.json', 'site/js/pwa.js',
     'site/js/analytics.js', 'site/js/stats-file.js', 'tools/build.mjs', 'tools/build-tokens.mjs'], ['copy', ...ALL_E2E]],

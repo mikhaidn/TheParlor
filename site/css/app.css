@@ -767,3 +767,7 @@ html[data-fill][data-side][data-bar] .pa-game > .pl-fc > .pl-bar { width: clamp(
 /* …and cards grow past the usual 112px on big screens (table.js → fitHeight still fits them to the height),
    unless Settings → Card size asks for Small or Medium. */
 html[data-fill] .pl-tablebox:not([data-card-size="small"]):not([data-card-size="medium"]) .pl-board { --card-cap: 240px; }
+
+/* A table on several screens (shared.js): cards somebody else has picked up, in their colour (--who). */
+.pl-card.pa-held { box-shadow: 0 0 0 calc(var(--pl-w) * 0.045) var(--who), var(--shadow-card); }
+.pa-held-name { position: absolute; left: 50%; bottom: calc(var(--pl-w) * -0.12); z-index: 2; max-width: 150%; padding: 0 0.5em; overflow: hidden; font: 600 max(11px, calc(var(--pl-w) * 0.17))/1.5 var(--font-ui); color: #14151a; text-overflow: ellipsis; white-space: nowrap; background: var(--who); border-radius: 999px; transform: translateX(-50%); pointer-events: none; }

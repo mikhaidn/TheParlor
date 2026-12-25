@@ -5,6 +5,7 @@ import { loadCopy, localizeDesignSystem, t } from './strings.js';
 import { applyLab, recorderOn } from './lab.js';
 import { showRecorder } from './recorder.js';
 import { initDwell } from './dwell.js';
+import { sharedTable } from './shared.js';
 import { configureSound, sound } from './sound.js';
 import { loadPacks, userPacks, applyPackSounds, onPacksChange } from './packs.js';
 import { offerPackFromAddress } from './pack-screens.js';
@@ -91,6 +92,9 @@ export function setSettings(next) {
   return settings;
 }
 
+/** Settings → Fill the screen. The big screen of a shared table (shared.js) always does. */
+const filled = () => !!settings.appearance.fillScreen || !!sharedTable()?.big;
+
 // The design system applies its own settings; the app's extra appearance rows are applied here.
 function applyAll() {
   const ink = !!settings.appearance.ink;
@@ -104,7 +108,7 @@ function applyAll() {
   if (ink && shown.reduceMotion === 'system') shown.reduceMotion = 'on';
   if (easy) shown.cardStyle = 'large-index';
   P.settings.apply({ ...settings, appearance: shown });
-  document.documentElement.toggleAttribute('data-fill', !!settings.appearance.fillScreen);
+  document.documentElement.toggleAttribute('data-fill', filled());
   applySide();
   const low = settings.appearance.tablePosition === 'low';
   document.documentElement.setAttribute('data-bar', low || settings.appearance.barPosition === 'bottom' ? 'bottom' : 'top');
@@ -118,7 +122,7 @@ function applyAll() {
 // Side rail (app.css → html[data-side]): a phone on its side always; with Fill the screen, any screen wider than 3:2 (an iPad on its side runs out of width first, so it keeps the bar on top).
 const PHONE_SIDE = matchMedia('(orientation: landscape) and (max-height: 500px)'), WIDE = matchMedia('(min-aspect-ratio: 3/2)');
 function applySide() {
-  document.documentElement.toggleAttribute('data-side', PHONE_SIDE.matches || (!!settings.appearance.fillScreen && WIDE.matches));
+  document.documentElement.toggleAttribute('data-side', PHONE_SIDE.matches || (filled() && WIDE.matches));
 }
 addEventListener('resize', applySide); // before the table's own resize listener measures (boot.js loads first)
 
